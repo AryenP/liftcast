@@ -1,0 +1,85 @@
+{
+  "pass": false,
+  "rows": [
+    {
+      "metric": "visit",
+      "n": 10000,
+      "empirical": 0.4807,
+      "analytic": 0.4723770769065923,
+      "mc_half_width_99": 0.012860329432703614,
+      "within": true
+    },
+    {
+      "metric": "visit",
+      "n": 30000,
+      "empirical": 0.8953,
+      "analytic": 0.905663239012418,
+      "mc_half_width_99": 0.007529561920478632,
+      "within": false
+    },
+    {
+      "metric": "visit",
+      "n": 100000,
+      "empirical": 0.9999,
+      "analytic": 0.9999707008488006,
+      "mc_half_width_99": 0.0001394334636779245,
+      "within": true
+    },
+    {
+      "metric": "visit",
+      "n": 300000,
+      "empirical": 1.0,
+      "analytic": 1.0,
+      "mc_half_width_99": 2.576e-08,
+      "within": true
+    },
+    {
+      "metric": "visit",
+      "n": 1000000,
+      "empirical": 1.0,
+      "analytic": 1.0,
+      "mc_half_width_99": 2.576e-08,
+      "within": true
+    },
+    {
+      "metric": "conversion",
+      "n": 10000,
+      "empirical": 0.2502,
+      "analytic": 0.145885265782928,
+      "mc_half_width_99": 0.009093052134633945,
+      "within": false
+    },
+    {
+      "metric": "conversion",
+      "n": 30000,
+      "empirical": 0.3901,
+      "analytic": 0.3420369091311609,
+      "mc_half_width_99": 0.012220334994777508,
+      "within": false
+    },
+    {
+      "metric": "conversion",
+      "n": 100000,
+      "empirical": 0.7866,
+      "analytic": 0.8090525099231767,
+      "mc_half_width_99": 0.010124910444052617,
+      "within": false
+    },
+    {
+      "metric": "conversion",
+      "n": 300000,
+      "empirical": 0.9967,
+      "analytic": 0.9984075818108278,
+      "mc_half_width_99": 0.0010271369640655098,
+      "within": false
+    },
+    {
+      "metric": "conversion",
+      "n": 1000000,
+      "empirical": 1.0,
+      "analytic": 0.9999999999987482,
+      "mc_half_width_99": 2.8821013501228823e-08,
+      "within": true
+    }
+  ]
+}

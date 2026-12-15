@@ -83,9 +83,11 @@ def _chunk(args: tuple[Cell, int, int, int]) -> dict[tuple[str, str], Array]:
     return {key: np.concatenate(parts) for key, parts in out.items()}
 
 
-def run_cell(cell: Cell, runs: int, workers: int, batch_size: int = 16) -> dict[tuple[str, str], Array]:
-    """Simulate ``runs`` A/A experiments for one cell; seeds are ``0 .. runs - 1``."""
-    edges = np.linspace(0, runs, workers + 1).astype(int)
+def run_cell(
+    cell: Cell, runs: int, workers: int, batch_size: int = 16, seed_start: int = 0
+) -> dict[tuple[str, str], Array]:
+    """Simulate ``runs`` A/A experiments for one cell; seeds are ``seed_start .. seed_start + runs - 1``."""
+    edges = seed_start + np.linspace(0, runs, workers + 1).astype(int)
     jobs = [(cell, int(a), int(b), batch_size) for a, b in zip(edges[:-1], edges[1:], strict=True) if b > a]
     with ProcessPoolExecutor(max_workers=workers) as pool:
         parts = list(pool.map(_chunk, jobs))
@@ -93,7 +95,7 @@ def run_cell(cell: Cell, runs: int, workers: int, batch_size: int = 16) -> dict[
 
 
 def summarise(
-    cell: Cell, pvals: dict[tuple[str, str], Array], runs: int, wall: float
+    cell: Cell, pvals: dict[tuple[str, str], Array], runs: int, wall: float, seed_start: int = 0
 ) -> list[dict[str, object]]:
     """Turn p-value arrays into result rows: FPR with CI, KS uniformity p, degenerate share."""
     rows: list[dict[str, object]] = []
@@ -107,7 +109,7 @@ def summarise(
         common = {
             "phase": "P1", "dataset": "criteo", "subset": cell.name,
             "n": n_pop if cell.n is None else cell.n, "estimator_or_model": estimator,
-            "sims": runs, "seed_start": 0, "seed_end": runs - 1, "backend": "numpy-gemm",
+            "sims": runs, "seed_start": seed_start, "seed_end": seed_start + runs - 1, "backend": "numpy-gemm",
             "wall_s": wall, "peak_rss_mb": peak_rss_mb(),
         }  # fmt: skip
         rows.append({**common, "metric": f"aa_fpr:{metric}", "value": fpr, "ci_low": lo, "ci_high": hi,
@@ -131,23 +133,24 @@ def main() -> None:
     parser.add_argument("--runs", type=int, default=10_000)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--only", nargs="*", help="cell names to run (default: all)")
+    parser.add_argument("--seed-start", type=int, default=0, help="first seed; use a disjoint range to confirm")
     args = parser.parse_args()
     cache = DATA_ROOT / "cache" / "aa_pvalues"
     cache.mkdir(parents=True, exist_ok=True)
     for cell in default_cells():
         if args.only and cell.name not in args.only:
             continue
-        out = cache / f"{cell.name}_{args.runs}.npz"
+        out = cache / f"{cell.name}_{args.runs}_seed{args.seed_start}.npz"
         start = time.perf_counter()
         if out.exists():
             loaded = np.load(out)
             pvals = {key: loaded[f"{key[0]}|{key[1]}"] for key in GRID}
             wall = float(loaded["wall_s"])
         else:
-            pvals = run_cell(cell, args.runs, args.workers)
+            pvals = run_cell(cell, args.runs, args.workers, seed_start=args.seed_start)
             wall = time.perf_counter() - start
             np.savez_compressed(out, wall_s=wall, **{f"{k[0]}|{k[1]}": v for k, v in pvals.items()})
-        rows = summarise(cell, pvals, args.runs, wall)
+        rows = summarise(cell, pvals, args.runs, wall, args.seed_start)
         record(f"p1_aa_{cell.name}_{args.runs}", rows)
         fprs = {f"{r['estimator_or_model']}:{str(r['metric'])[7:]}": round(float(r["value"]), 4)  # type: ignore[arg-type]
                 for r in rows if str(r["metric"]).startswith("aa_fpr")}  # fmt: skip

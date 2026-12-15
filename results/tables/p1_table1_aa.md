@@ -3,6 +3,9 @@
 | control | 50/50 | 2,096,937 | visit | 0.0466 | 0.0504 | 0.0490 |  |  | 0.0519 | 10,000 |
 | control | 50/50 | 2,096,937 | conversion | 0.0487 | 0.0528 | 0.0511 |  |  |  | 10,000 |
 | control | 50/50 | 2,096,937 | conversion / visit |  |  |  | 0.0509 | 0.0509 |  | 10,000 |
+| control | 50/50 | 2,096,937 | visit | 0.0486 | 0.0481 † | 0.0488 |  |  | 0.0498 | 100,000 |
+| control | 50/50 | 2,096,937 | conversion | 0.0498 | 0.0496 | 0.0486 |  |  |  | 100,000 |
+| control | 50/50 | 2,096,937 | conversion / visit |  |  |  | 0.0505 | 0.0505 |  | 100,000 |
 | control | 85/15 | 2,096,937 | visit | 0.0477 | 0.0479 | 0.0442 † |  |  | 0.0522 | 10,000 |
 | control | 85/15 | 2,096,937 | conversion | 0.0520 | 0.0501 | 0.0507 |  |  |  | 10,000 |
 | control | 85/15 | 2,096,937 | conversion / visit |  |  |  | 0.0524 | 0.0524 |  | 10,000 |
@@ -18,5 +21,23 @@
 | control | 50/50 | 10,000 | visit | 0.0491 | 0.0506 | 0.0506 |  |  | 0.0518 | 10,000 |
 | control | 50/50 | 10,000 | conversion | 0.0498 | 0.0490 | 0.0482 |  |  |  | 10,000 |
 | control | 50/50 | 10,000 | conversion / visit |  |  |  | 0.0492 | 0.0492 |  | 10,000 |
+| control | 50/50 | 100,000 | visit | 0.0447 | 0.0475 | 0.0480 |  |  | 0.0493 | 10,000 |
+| control | 50/50 | 100,000 | conversion | 0.0519 | 0.0497 | 0.0521 |  |  |  | 10,000 |
+| control | 50/50 | 100,000 | conversion / visit |  |  |  | 0.0508 | 0.0508 |  | 10,000 |
+| control | 50/50 | 1,000,000 | visit | 0.0479 | 0.0473 | 0.0488 |  |  | 0.0494 | 10,000 |
+| control | 50/50 | 1,000,000 | conversion | 0.0513 | 0.0507 | 0.0515 |  |  |  | 10,000 |
+| control | 50/50 | 1,000,000 | conversion / visit |  |  |  | 0.0514 | 0.0514 |  | 10,000 |
+| control | 85/15 | 1,000 | visit | 0.0759 † | 0.0607 † | 0.0622 † |  |  | 0.0481 | 10,000 |
+| control | 85/15 | 1,000 | conversion | 0.0664 † | 0.0283 † | 0.0278 † |  |  |  | 10,000 |
+| control | 85/15 | 1,000 | conversion / visit |  |  |  | 0.0692 † | 0.0692 † |  | 10,000 |
+| control | 85/15 | 10,000 | visit | 0.0535 | 0.0508 | 0.0519 |  |  | 0.0498 | 10,000 |
+| control | 85/15 | 10,000 | conversion | 0.0941 † | 0.0888 † | 0.0938 † |  |  |  | 10,000 |
+| control | 85/15 | 10,000 | conversion / visit |  |  |  | 0.0954 † | 0.0954 † |  | 10,000 |
+| control | 85/15 | 100,000 | visit | 0.0486 | 0.0487 | 0.0503 |  |  | 0.0494 | 10,000 |
+| control | 85/15 | 100,000 | conversion | 0.0554 | 0.0540 | 0.0529 |  |  |  | 10,000 |
+| control | 85/15 | 100,000 | conversion / visit |  |  |  | 0.0520 | 0.0520 |  | 10,000 |
+| control | 85/15 | 1,000,000 | visit | 0.0463 | 0.0492 | 0.0465 |  |  | 0.0476 | 10,000 |
+| control | 85/15 | 1,000,000 | conversion | 0.0496 | 0.0476 | 0.0519 |  |  |  | 10,000 |
+| control | 85/15 | 1,000,000 | conversion / visit |  |  |  | 0.0501 | 0.0501 |  | 10,000 |
 
-Nominal rate 0.05. 99% Monte Carlo band (10,000 runs: 0.0444–0.0556). † = outside the band for that run count. Degenerate runs (an arm with no events, possible only at small n) count as non-rejections.
+Nominal rate 0.05. 99% Monte Carlo band (10,000 runs: 0.0444–0.0556; 100,000 runs: 0.0482–0.0518). † = outside the band for that run count. Degenerate runs (an arm with no events, possible only at small n) count as non-rejections.

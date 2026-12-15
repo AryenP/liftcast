@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import matplotlib
 
@@ -126,11 +127,12 @@ def table1(results: pd.DataFrame) -> dict[str, object]:
 def aa_plots() -> None:
     """p-value histograms and QQ plots for the full control population, 50/50 split."""
     cache = DATA_ROOT / "cache" / "aa_pvalues"
-    files = sorted(cache.glob("control_50-50_full_*.npz"), key=lambda p: int(p.stem.split("_")[-1]))
+    # File names are <cell>_<runs>_seed<start>.npz; plot the largest run available.
+    files = sorted(cache.glob("control_50-50_full_*.npz"), key=lambda p: int(p.stem.split("_")[-2]))
     if not files:
         return
     data = np.load(files[-1])
-    runs = int(files[-1].stem.split("_")[-1])
+    runs = int(files[-1].stem.split("_")[-2])
     keys = [("welch", "visit"), ("cuped", "visit"), ("cupac", "visit"),
             ("welch", "conversion"), ("cupac", "conversion"), ("delta", "conversion_per_visit")]  # fmt: skip
     fig, axes = plt.subplots(2, 6, figsize=(17, 5.6), gridspec_kw={"height_ratios": [1, 1.25]})
@@ -171,34 +173,25 @@ def table2(results: pd.DataFrame) -> None:
     pw = results[(results.phase == "P1") & (results.subset == "real_effect_85-15")]
     if pw.empty:
         return
-    g1_path = RESULTS / "tables" / "p1_g1_criteo_fidelity.json"
-    corr = (
-        json.loads(g1_path.read_text())["feature_outcome_correlation_train_buckets"]
-        if g1_path.exists()
-        else {}
-    )
-    cupac_rho = results[results.metric.str.startswith("rho_")].set_index("metric").value.to_dict()
     from liftcast.sim.columns import SINGLE_FEATURE
 
     lines = [
-        "| Metric | Estimator | ρ (covariate, outcome) | Predicted reduction (ρ²) | Measured variance reduction (95% CI) | n for 80% power (95% CI) | n saved vs Welch |",
+        "| Metric | Estimator | ρ², control arm | Measured variance reduction (95% CI) | Mean estimate of the real effect "
+        "| vs Welch | n for 80% power on the real arms (95% CI) |",
         "|---|---|---:|---:|---:|---:|---:|",
     ]
     big = pw[pw.n == pw.n.max()]
+    rho2 = _control_rho2()
     for metric in ("visit", "conversion"):
         nrows = pw[pw.metric == f"n_for_80pct_power:{metric}"].set_index("estimator_or_model")
-        base_n = float(nrows.value.get("welch", np.nan))
+        means = big[big.metric == f"mean_estimate:{metric}"].set_index("estimator_or_model").value
         for est in ("welch", "cuped", "cupac"):
             if est == "welch":
-                rho, name = None, "Welch"
+                name = "Welch"
             elif est == "cuped":
-                feat = SINGLE_FEATURE[metric]
-                rho, name = corr.get(f"{metric}|{feat}"), f"CUPED (best single feature, {feat})"
+                name = f"CUPED (best single feature, {SINGLE_FEATURE[metric]})"
             else:
-                rho, name = (
-                    cupac_rho.get(f"rho_{metric}"),
-                    "CUPAC (12 features, 5-fold cross-fitted LightGBM)",
-                )
+                name = "CUPAC (12 features, 5-fold cross-fitted LightGBM)"
             vr = big[(big.metric == f"variance_reduction:{metric}") & (big.estimator_or_model == est)]
             vr_s = (
                 "—"
@@ -208,21 +201,28 @@ def table2(results: pd.DataFrame) -> None:
             if est in nrows.index and np.isfinite(nrows.value[est]):
                 r = nrows.loc[est]
                 n_s = f"{r.value:,.0f} ({r.ci_low:,.0f}–{r.ci_high:,.0f})"
-                saved = (
-                    "—"
-                    if est == "welch" or not np.isfinite(base_n)
-                    else f"{100 * (1 - r.value / base_n):.1f}%"
-                )
             else:
-                n_s, saved = "outside simulated range", "—"
-            rho_s = "—" if rho is None else f"{rho:.3f}"
-            rho2_s = "—" if rho is None else f"{100 * rho**2:.1f}%"
-            lines.append(f"| {metric} | {name} | {rho_s} | {rho2_s} | {vr_s} | {n_s} | {saved} |")
+                n_s = "outside simulated range"
+            rho_s = "—" if est == "welch" or rho2 is None else f"{100 * rho2[(metric, est)]:.1f}%"
+            shift = "—" if est == "welch" else f"{100 * (means[est] / means['welch'] - 1):+.1f}%"
+            lines.append(
+                f"| {metric} | {name} | {rho_s} | {vr_s} | {100 * means[est]:.4f} pp | {shift} | {n_s} |"
+            )
     draws = int(pw.sims.max())
-    lines += ["", f"{draws:,} stratified draws per sample size at the experiment's real 85/15 split. Variance reduction is "
-              f"1 − Var(adjusted estimate)/Var(Welch estimate) across draws at n = {int(pw.n.max()):,}. "
-              "ρ for CUPED is measured on train buckets 0–699; ρ for CUPAC is the out-of-fold prediction's correlation "
-              "with the outcome on all rows."]  # fmt: skip
+    lines += [
+        "",
+        f"{draws:,} stratified draws per sample size at the experiment's real 85/15 split; variance reduction and mean "
+        f"estimates are at n = {int(pw.n.max()):,}. Variance reduction is 1 − Var(adjusted estimate)/Var(Welch "
+        "estimate) across draws. At a fixed effect size the required sample scales with the variance, so the variance "
+        "reduction *is* the sample-size saving.",
+        "",
+        "**The last two columns do not show that saving, and that is the finding.** Covariate adjustment lowers the "
+        "estimate of the real effect, because the treated and control users differ on pre-treatment features "
+        "(section 3): part of the raw difference in visit rates is predicted by features alone. A smaller estimated "
+        "effect needs more users to detect, which outweighs the variance reduction. The adjusted and unadjusted "
+        "estimators are answering different questions on this dataset, so their sample sizes are not comparable. "
+        "The variance reduction matches ρ² within the control arm, which carries most of the variance at 85/15.",
+    ]
     (RESULTS / "tables" / "p1_table2_sensitivity.md").write_text("\n".join(lines) + "\n")
 
     # Gate G5: Welch empirical power vs analytic power, within Monte Carlo error at every n.
@@ -265,11 +265,34 @@ def table2(results: pd.DataFrame) -> None:
     plt.close(fig)
 
 
+def _control_rho2() -> dict[tuple[str, str], float] | None:
+    """Squared covariate-outcome correlation inside the control arm, from the cached statistic columns."""
+    from liftcast.sim import columns as col
+
+    path = Path(col.population_path("control"))
+    if not path.exists():
+        return None
+    s = np.asarray(np.load(path, mmap_mode="r")).sum(axis=0)
+    n = s[col.ONE]
+    spec = {
+        ("visit", "cuped"): (col.V, col.XV, col.XV2, col.XV_V),
+        ("conversion", "cuped"): (col.C, col.XC, col.XC2, col.XC_C),
+        ("visit", "cupac"): (col.V, col.GV, col.GV2, col.GV_V),
+        ("conversion", "cupac"): (col.C, col.GC, col.GC2, col.GC_C),
+    }
+    out = {}
+    for key, (y, x, x2, xy) in spec.items():
+        my, mx = s[y] / n, s[x] / n
+        out[key] = float((s[xy] / n - mx * my) ** 2 / ((s[x2] / n - mx**2) * my * (1 - my)))
+    return out
+
+
 def build(results: pd.DataFrame) -> None:
     """Build every P1 artefact."""
     verdict = table1(results)
     aa_plots()
     table2(results)
+    g3_note(results)
     gate_notes()
     for runs, v in verdict.get("by_runs", {}).items():  # type: ignore[union-attr]
         print(f"G4 @ {runs} runs:", "pass" if v["pass"] else "FAIL", v["out_of_band"])
@@ -330,12 +353,83 @@ def gate_notes() -> None:
         (tables / "p1_g4.md").write_text("\n".join(lines))
     if g5_path.exists():
         g5 = json.loads(g5_path.read_text())
-        worst = max(g5["rows"], key=lambda r: abs(r["empirical"] - r["analytic"]) / r["mc_half_width_99"])
         outside = [r for r in g5["rows"] if not r["within"]]
-        text = (
+        worst_large = max(
+            (r for r in g5["rows"] if r["n"] >= 30_000), key=lambda r: abs(r["empirical"] - r["analytic"])
+        )
+        small = next(
+            r for r in g5["rows"] if r["metric"] == "conversion" and r["n"] == min(x["n"] for x in g5["rows"])
+        )
+        lines = [
             f"**G5 (Welch empirical vs analytic power): {'pass' if g5['pass'] else 'FAIL'}.** "
             f"{len(g5['rows']) - len(outside)} of {len(g5['rows'])} (metric, n) cells agree within the 99% Monte Carlo "
-            f"half-width. Largest gap relative to that half-width: {worst['metric']} at n = {worst['n']:,}, empirical "
-            f"{worst['empirical']:.4f} vs analytic {worst['analytic']:.4f} (half-width {worst['mc_half_width_99']:.4f})."
-        )
-        (tables / "p1_g5.md").write_text(text + "\n")
+            "half-width.",
+            "",
+            "| Metric | n | Empirical power | Analytic power | 99% MC half-width | Within |",
+            "|---|---:|---:|---:|---:|:--:|",
+        ]
+        lines += [
+            f"| {r['metric']} | {r['n']:,} | {r['empirical']:.4f} | {r['analytic']:.4f} | {r['mc_half_width_99']:.4f} | "
+            f"{'yes' if r['within'] else 'no'} |"
+            for r in g5["rows"]
+        ]
+        lines += [
+            "",
+            f"The gate fails and is reported as failed. The largest miss is conversion at n = {small['n']:,} "
+            f"({small['empirical']:.3f} empirical against {small['analytic']:.3f} analytic). That is not extra power: the "
+            "A/A table shows the same test rejecting a true null about 9% of the time in that cell, because the 15% "
+            "arm holds only a handful of conversions and the normal approximation breaks. From n = 30,000 up the "
+            f"largest gap is {abs(worst_large['empirical'] - worst_large['analytic']):.3f} "
+            f"({worst_large['metric']}, n = {worst_large['n']:,}). The textbook formula treats the standard error as "
+            "known; with a rare binary outcome in a small arm the estimated standard error moves with the estimate, "
+            "and the formula is off by one to five points of power. Use the simulated curve, not the formula, when "
+            "the smaller arm expects fewer than a few hundred events.",
+        ]
+        (tables / "p1_g5.md").write_text("\n".join(lines) + "\n")
+
+
+def g3_note(results: pd.DataFrame) -> None:
+    """Gate G3 on real data: worst relative difference per estimator, and delta vs bootstrap."""
+    g3 = results[(results.phase == "P1") & results.subset.str.startswith("g3_")]
+    if g3.empty:
+        return
+    parity = g3[g3.subset.str.startswith("g3_parity")]
+    lines = [
+        "| Estimator | Largest relative difference, point estimate | Largest relative difference, standard error | "
+        "Within tolerance (1e-10 / 1e-8) |",
+        "|---|---:|---:|:--:|",
+    ]
+    all_ok = True
+    for est in ("welch", "cuped", "ancova", "lin"):
+        cur = parity[parity.estimator_or_model == est]
+        e = cur[cur.metric.str.endswith(":estimate")].value.max()
+        se = cur[cur.metric.str.endswith(":se")].value.max()
+        ok = e <= 1e-10 and se <= 1e-8
+        all_ok &= bool(ok)
+        lines.append(f"| {LABEL.get(est, est.upper() if est == 'ancova' else est.capitalize())} | {e:.1e} | {se:.1e} | "
+                     f"{'yes' if ok else 'no'} |")  # fmt: skip
+    delta = g3[g3.subset.str.startswith("g3_delta")]
+    delta_ok = bool((delta.value <= 0.02).all())
+    cells = "; ".join(
+        f"{r.dataset} {r.subset.split(':')[1].replace('_', ' ')} {100 * r.value:.2f}%"
+        for r in delta.itertuples()
+    )
+    n_outcomes = parity.groupby(["dataset", "subset"]).ngroups
+    head = (
+        f"**G3 (parity with statsmodels HC2 and with a bootstrap): {'pass' if all_ok and delta_ok else 'FAIL'}.** "
+        f"Checked on {n_outcomes} outcomes: Hillstrom (visit, conversion, spend; men's e-mail vs no e-mail) and a "
+        "1,000,000-user Criteo sample (visit, conversion)."
+    )
+    tail = [
+        "",
+        "Welch, ANCOVA and Lin reproduce statsmodels to floating-point precision. CUPED's point estimate does too, but "
+        "its standard error misses the 1e-8 tolerance. This is a difference in definition, not arithmetic: the CUPED "
+        "formula treats θ as a known constant and pools one residual variance per arm, while HC2 on the ANCOVA "
+        "regression accounts for estimating θ and for leverage. The two agree to first order (within 0.4% here). The "
+        "A/A table is the evidence that CUPED's interval is still calibrated; where an exact match to a regression "
+        "package matters, use `ancova` or `lin`.",
+        "",
+        f"Delta-method standard error against a 5,000-replicate Poisson bootstrap (tolerance 2%): {cells}. "
+        f"{'Both within tolerance.' if delta_ok else 'Outside tolerance.'}",
+    ]
+    (RESULTS / "tables" / "p1_g3.md").write_text("\n".join([head, "", *lines, *tail]) + "\n")
