@@ -91,7 +91,31 @@ def build(results: pd.DataFrame) -> None:
         flo, fhi = _band(0.05, total)
         out += ["", f"Gate G8 bands for {total:,} pooled runs: coverage {100 * lo:.2f}–{100 * hi:.2f}%, "
                 f"FPR {100 * flo:.2f}–{100 * fhi:.2f}%. † = outside the band.", ""]  # fmt: skip
+    out += [
+        "Under stratified assignment the difference in means is analysed without a stratum adjustment, so its "
+        "interval is conservative by design (coverage above 95%, FPR below 5%); the gate there only fails an "
+        "estimator that is anti-conservative.",
+    ]
     (RESULTS / "tables" / "p5_table5.md").write_text("\n".join(out) + "\n")
+    seg = per_window[per_window.metric.str.startswith("rho2|demand=")]
+    if not seg.empty:
+        rho_name = {v: k for k, v in RHO_KEY.items()}
+        lines = [
+            "| Covariate | ρ², steady sellers | ρ², mixed | ρ², intermittent sellers |",
+            "|---|---:|---:|---:|",
+        ]
+        for cov in sorted(
+            seg.estimator_or_model.unique(),
+            key=lambda c: list(RHO_KEY.values()).index(c) if c in rho_name else 99,
+        ):
+            cells = [f"{100 * seg[(seg.estimator_or_model == cov) & (seg.metric == f'rho2|demand={g}')].value.mean():.1f}%"
+                     for g in ("steady", "mixed", "intermittent")]  # fmt: skip
+            lines.append(f"| {LABELS.get(rho_name.get(cov, ''), cov)} | " + " | ".join(cells) + " |")
+        lines += ["", "Units are split into thirds by the share of zero-sale days in the 91 days before each window; "
+                  "ρ² is the variance reduction a single covariate can deliver inside that third (mean of 6 windows)."]  # fmt: skip
+        (RESULTS / "tables" / "p5_intermittency.md").write_text("\n".join(lines) + "\n")
+    cut = next(i for i, line in enumerate(out) if line.startswith("**Stratified"))
+    (RESULTS / "tables" / "p5_headline.md").write_text("\n".join(out[:cut]).rstrip() + "\n")
     pd.DataFrame(g8_rows).to_json(RESULTS / "tables" / "p5_g8.json", orient="records", indent=2)
 
     fig, ax = plt.subplots(figsize=(8.5, 4.2))

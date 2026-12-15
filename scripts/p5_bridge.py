@@ -90,6 +90,20 @@ def main() -> None:
             rho = float(np.corrcoef(cov, window.outcome)[0, 1])
             rows.append({**base, "estimator_or_model": name, "metric": "rho", "value": rho,
                          "notes": "correlation of the pre-window covariate with the window outcome"})  # fmt: skip
+        # Where does a covariate help least? Split units by how intermittent their demand was in
+        # the 91 days before the window and measure rho^2 (the achievable variance reduction) in each third.
+        zero_share = (panel.sales[:, start - 92 : start - 1] == 0).mean(axis=1)
+        edges = np.quantile(zero_share, [1 / 3, 2 / 3])
+        group = np.digitize(zero_share, edges)
+        for g, label in enumerate(("steady", "mixed", "intermittent")):
+            members = group == g
+            for name, cov in window.covariates.items():
+                rho2 = float(np.corrcoef(cov[members], window.outcome[members])[0, 1] ** 2)
+                rows.append({**base, "estimator_or_model": name, "metric": f"rho2|demand={label}", "value": rho2,
+                             "n": int(members.sum()),
+                             "notes": f"share of zero-sale days in the prior 91: {zero_share[members].min():.2f} to "
+                                      f"{zero_share[members].max():.2f}; outcome share of units "
+                                      f"{window.outcome[members].sum() / window.outcome.sum():.3f}"})  # fmt: skip
         for design in ("complete", "stratified"):
             seed = 1000 * w + (0 if design == "complete" else 1)
             est, truth, het, het_truth = run_design(window, design, args.runs, seed)
