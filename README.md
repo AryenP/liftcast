@@ -220,9 +220,10 @@ Model and dataset licences are listed in full in [NOTICE](NOTICE).
   are not perfectly balanced on them; see METHOD.md section 3.
 - Three gates fail (G3, G4, G5). Each failure is measured, explained and left visible in
   [docs/METHOD.md](docs/METHOD.md) rather than tuned away.
-- Not built: hierarchical reconciliation and neural or other foundation forecasters, a causal
-  forest, and a bandit-versus-A/B simulation. The LightGBM Tweedie power was fixed at 1.1, not
-  searched.
+- Not built: hierarchical reconciliation, neural forecasters, foundation models other than
+  Chronos-Bolt, a causal forest, a bandit-versus-A/B simulation, a second bridge panel
+  (online-retail customers), and the core-scaling and foundation-model throughput benchmarks.
+  The LightGBM Tweedie power was fixed at 1.1, not searched.
 
 ## Contributing
 
