@@ -10,11 +10,11 @@ M5 is 30,490 Walmart item-store series, summed into 42,840 series over 12 levels
 WRMSSE. Before trusting any score I checked my scorer against the reference one on the winning
 submission. Both give 0.520438.
 
-The rule was fixed before I had any numbers: four 28-day backtests ending at d_1941, lowest
-mean WRMSSE wins, ties broken by BT4. Then score the evaluation window once per model, through one script
-that logs every run. The choice went into a commit (`d1539f3`) with its backtest scores
-before any of my models was scored on d_1942-1969. The log has seven lines, one per model. Three of them are LightGBM: the two halves and the
-blend, one run each.
+The rule: four 28-day backtests ending at d_1941, lowest mean WRMSSE wins, ties broken by BT4.
+Then score the evaluation window once per model, through one script that logs every run. The rule
+and the choice went into a commit (`d1539f3`) with the backtest scores before any of my models was
+scored on d_1942-1969. The log has seven lines, one per model. Three of them are LightGBM: the two
+halves and the blend, one run each.
 
 <!-- BEGIN m5_table3 -->
 **Table 3. M5 accuracy, WRMSSE (lower is better).** Backtests BT1-BT4 are d_1830-1941 in four
@@ -123,6 +123,10 @@ evaluation-window sales at nominal 50%, 80% and 95%. That's at the item-store le
 where an interval decides how much to stock.
 
 ## The caveat
+
+What I didn't build: hierarchical reconciliation, a neural model, the M5 uncertainty metric
+(WSPL), and a run of the newer Chronos-3 in place of Chronos-Bolt. The Tweedie power was never
+searched either.
 
 The M5 results and the winning code have been public since 2020, and I built this knowing them.
 A score here says how this implementation does on a known window. It says nothing about where it

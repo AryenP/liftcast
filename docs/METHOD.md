@@ -234,9 +234,9 @@ summed over the window); CUPAC, the direct LightGBM model above; and two forecas
 the window (`scripts/p5_forecasts.py`): `LGBM_nonrec` from section 7, retrained at each window's
 origin, and Chronos-Bolt (small) zero-shot on 512 days of context, using the mean of its
 deciles. Both forecasters were fixed before these runs, and their forecasts were written before
-the M5 evaluation window was scored. The LightGBM configuration was chosen on backtests BT1-BT3,
-which share dates with the last three windows; its mean variance reduction is 86.2% in the first
-three windows and in the last three.
+the M5 evaluation window was scored. The LightGBM forecasts for the last three windows are its
+BT1-BT3 backtest forecasts, and those dates were also used to choose the shipped M5 model; its
+mean variance reduction is 86.2% in the first three windows and in the last three.
 
 <!-- BEGIN p5_by_window -->
 **Variance reduction by window, complete randomisation.**
@@ -300,14 +300,15 @@ the winning submission on the evaluation window (largest per-level difference 1.
 
 **Protocol.** Four backtest windows, BT1 d_1830-1857, BT2 d_1858-1885, BT3 d_1886-1913 and
 BT4 d_1914-1941 (the official validation window). For each, models are trained on the days
-before the window only. Model selection uses the mean WRMSSE over BT1-BT4, ties broken by BT4,
-a rule fixed before any model was run. LightGBM's training settings were fixed in advance and
-not searched; anything that was compared, such as Chronos's median against its decile mean, was
-compared on the backtests. Only then is a model retrained on d_1-d_1941 and
+before the window only. Model selection uses the mean WRMSSE over BT1-BT4, ties broken by BT4.
+LightGBM's training settings were fixed in advance and not searched: each strategy was backtested
+in exactly one configuration (one configuration hash per model across the backtest rows and the
+evaluation log). Anything that was compared, such as Chronos's median against its decile mean,
+was compared on the backtests. Only then is a model retrained on d_1-d_1941 and
 scored on the evaluation window d_1942-1969, through `scripts/m5_final.py`, which appends a line
 to [`results/m5_final_log.csv`](../results/m5_final_log.csv) on every invocation (gate G6). The
-final configuration was committed with its backtest scores (`d1539f3`) before any model was
-scored on the evaluation window. Each of the seven models in Table 3 was then scored there once.
+rule, the choice and the backtest scores were committed together (`d1539f3`) before any model
+was scored on the evaluation window. Each of the seven models in Table 3 was then scored there once.
 Three of them are LightGBM (two components and their blend), so that family was scored three
 times, one run per configuration; the reported number is the blend's, chosen beforehand.
 

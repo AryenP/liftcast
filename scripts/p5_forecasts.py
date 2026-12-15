@@ -8,9 +8,10 @@ before the window starts and save the forecast *total over the window* as a per-
                       section 7 for what its developers say about M5 in its pretraining data)
 
 Both see sales strictly before the window, so both are valid pre-treatment covariates whatever
-their accuracy. The forecaster's configuration was fixed on the M5 backtests BT1-BT3, which
-share dates with the last three bridge windows; that cannot bias the experiment estimate (any
-pre-period covariate leaves it unbiased) but the variance reduction on those windows should be
+their accuracy. The forecaster's configuration was fixed before the M5 backtests and run there
+in one configuration. Its BT1-BT3 forecasts are reused for the last three bridge windows, whose
+dates also served to choose the shipped M5 model; that cannot bias the experiment estimate (any
+pre-period covariate leaves it unbiased), but the variance reduction on those windows should be
 read with that in mind. The first three windows are untouched by any model selection.
 
 Usage: ``uv run python scripts/p5_forecasts.py --model lgbm`` (or ``chronos``)

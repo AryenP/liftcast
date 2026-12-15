@@ -126,9 +126,9 @@ units, within 2% of Chronos, with no model at all. If your team already adjusts 
 pre-period windows, a forecast adds little. I wouldn't build one just for this.
 
 I don't know why the LightGBM forecast falls below the 28-day mean in February and March 2016
-(85.1% and 82.7%, against 88.2% and 88.1%). Its settings were chosen on M5 backtests that share
-dates with the last three windows, but that didn't flatter it: it removes 86.2% on average in
-both halves.
+(85.1% and 82.7%, against 88.2% and 88.1%). Its forecasts for the last three windows are its M5
+backtest forecasts, dates I'd already looked at, but that didn't flatter it: it removes 86.2% on
+average in both halves.
 
 The effects are injected multiplicatively into historical windows, which a real treatment
 isn't, and nothing models interference, like a promoted item stealing sales from its shelf
