@@ -1,0 +1,40 @@
+{
+  "n_rows": 1397251,
+  "train_buckets": "0-99",
+  "folds": "bucket % 3",
+  "criterion": "out-of-fold log-loss of P(visit | x, treatment)",
+  "grid": [
+    {
+      "num_leaves": 31,
+      "n_estimators": 100,
+      "cv_logloss": 0.10345901624666379
+    },
+    {
+      "num_leaves": 31,
+      "n_estimators": 200,
+      "cv_logloss": 0.10348592379559397
+    },
+    {
+      "num_leaves": 63,
+      "n_estimators": 100,
+      "cv_logloss": 0.10348711446206069
+    },
+    {
+      "num_leaves": 63,
+      "n_estimators": 200,
+      "cv_logloss": 0.10373096914186981
+    }
+  ],
+  "selected": {
+    "n_estimators": 100,
+    "learning_rate": 0.1,
+    "num_leaves": 31,
+    "min_child_samples": 500,
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8,
+    "max_bin": 63,
+    "verbose": -1
+  },
+  "wall_s": 54.08581937500276
+}
