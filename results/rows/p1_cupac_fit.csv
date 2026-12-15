@@ -1,0 +1,3 @@
+phase,dataset,subset,n,estimator_or_model,metric,value,ci_low,ci_high,sims,seed_start,seed_end,window,tier,backend,wall_s,peak_rss_mb,commit,timestamp,notes
+P1,criteo,all,13979592,cupac_lgbm_5fold,rho_visit,0.5790450709594173,,,,0,0,,big (>= 32 GB),,124.65845162491314,3526.546875,uncommitted,2026-12-15T02:19:03+00:00,correlation of the cross-fitted prediction with the outcome
+P1,criteo,all,13979592,cupac_lgbm_5fold,rho_conversion,0.2815052701959967,,,,0,0,,big (>= 32 GB),,116.45576783409342,3526.546875,uncommitted,2026-12-15T02:19:03+00:00,correlation of the cross-fitted prediction with the outcome

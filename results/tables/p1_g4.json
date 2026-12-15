@@ -1,0 +1,12 @@
+{
+  "cells_checked": 32,
+  "fpr_min": 0.0442,
+  "fpr_max": 0.0534,
+  "out_of_band": [
+    "control_85-15_full cupac:visit = 0.0442"
+  ],
+  "ks_tests": 32,
+  "ks_min_holm_p": 0.7918164503217344,
+  "ks_rejections_at_0.01": 0,
+  "pass": false
+}

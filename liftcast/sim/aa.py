@@ -148,7 +148,7 @@ def main() -> None:
             wall = time.perf_counter() - start
             np.savez_compressed(out, wall_s=wall, **{f"{k[0]}|{k[1]}": v for k, v in pvals.items()})
         rows = summarise(cell, pvals, args.runs, wall)
-        record(f"p1_aa_{cell.name}", rows)
+        record(f"p1_aa_{cell.name}_{args.runs}", rows)
         fprs = {f"{r['estimator_or_model']}:{str(r['metric'])[7:]}": round(float(r["value"]), 4)  # type: ignore[arg-type]
                 for r in rows if str(r["metric"]).startswith("aa_fpr")}  # fmt: skip
         print(cell.name, f"{wall:.0f}s", fprs, flush=True)

@@ -55,24 +55,28 @@ def table1(results: pd.DataFrame) -> dict[str, object]:
         "|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     out_of_band: list[str] = []
-    order = sorted(aa.subset.unique(), key=lambda s: (s.split("_")[2] != "full", s.split("_")[0], s.split("_")[1],
-                                                       0 if s.endswith("full") else int(s.split("_")[2])))  # fmt: skip
-    for subset in order:
-        cell = aa[aa.subset == subset]
-        runs = int(cell.sims.iloc[0])
+    cells = aa[["subset", "sims"]].drop_duplicates().itertuples(index=False)
+    order = sorted(
+        cells,
+        key=lambda c: (not c.subset.endswith("full"), c.subset.split("_")[0], c.subset.split("_")[1],
+                       0 if c.subset.endswith("full") else int(c.subset.split("_")[2]), c.sims),
+    )  # fmt: skip
+    for subset, sims in order:
+        cell = aa[(aa.subset == subset) & (aa.sims == sims)]
+        runs = int(sims)
         lo, hi = band(ALPHA, runs)
         population, split, _ = _cell_parts(subset)
         n = int(cell.n.iloc[0])
         gated = n >= 100_000
 
-        def val(est: str, metric: str, cell=cell, lo=lo, hi=hi, gated=gated, subset=subset) -> str:
+        def val(est: str, metric: str, cell=cell, lo=lo, hi=hi, gated=gated, subset=subset, runs=runs) -> str:
             row = cell[(cell.estimator_or_model == est) & (cell.m == metric)]
             if row.empty:
                 return ""
             v = float(row.value.iloc[0])
             inside = lo <= v <= hi
             if not inside and gated and est != "naive_ratio":
-                out_of_band.append(f"{subset} {est}:{metric} = {v:.4f}")
+                out_of_band.append(f"{subset} {est}:{metric} = {v:.4f} ({runs:,} runs)")
             return f"{v:.4f}" + ("" if inside else " †")
 
         srm = val("srm", "arm_counts")
@@ -91,18 +95,30 @@ def table1(results: pd.DataFrame) -> dict[str, object]:
                  "Degenerate runs (an arm with no events, possible only at small n) count as non-rejections.")  # fmt: skip
     (RESULTS / "tables" / "p1_table1_aa.md").write_text("\n".join(lines) + "\n")
 
-    # Gate G4: n >= 100k cells, every estimator in band, KS uniformity not rejected at 0.01 after Holm.
-    gated_ks = ks[(ks.n >= 100_000) & (ks.estimator_or_model != "naive_ratio") & ks.value.notna()]
-    adj = holm(gated_ks.value.to_numpy()) if len(gated_ks) else np.array([])
-    gated_fpr = aa[(aa.n >= 100_000) & (aa.estimator_or_model != "naive_ratio")]
-    verdict = {
-        "cells_checked": int(len(gated_fpr)),
-        "fpr_min": float(gated_fpr.value.min()), "fpr_max": float(gated_fpr.value.max()),
-        "out_of_band": out_of_band,
-        "ks_tests": int(len(gated_ks)), "ks_min_holm_p": float(adj.min()) if adj.size else None,
-        "ks_rejections_at_0.01": int((adj < 0.01).sum()) if adj.size else 0,
-        "pass": not out_of_band and not (adj < 0.01).any(),
-    }  # fmt: skip
+    # Gate G4, evaluated separately for each run count: n >= 100k cells, every estimator in band,
+    # KS uniformity not rejected at 0.01 after Holm across the estimator x metric x cell grid.
+    verdict: dict[str, object] = {"by_runs": {}}
+    for runs in sorted(aa.sims.unique()):
+        gated_ks = ks[
+            (ks.n >= 100_000)
+            & (ks.sims == runs)
+            & (ks.estimator_or_model != "naive_ratio")
+            & ks.value.notna()
+        ]
+        adj = holm(gated_ks.value.to_numpy()) if len(gated_ks) else np.array([])
+        gated_fpr = aa[(aa.n >= 100_000) & (aa.sims == runs) & (aa.estimator_or_model != "naive_ratio")]
+        if gated_fpr.empty:
+            continue
+        outside = [o for o in out_of_band if o.endswith(f"({int(runs):,} runs)")]
+        lo, hi = band(ALPHA, int(runs))
+        verdict["by_runs"][str(int(runs))] = {  # type: ignore[index]
+            "cells_checked": len(gated_fpr), "band": [lo, hi],
+            "fpr_min": float(gated_fpr.value.min()), "fpr_max": float(gated_fpr.value.max()),
+            "out_of_band": outside, "ks_tests": len(gated_ks),
+            "ks_min_holm_p": float(adj.min()) if adj.size else None,
+            "ks_rejections_at_0.01": int((adj < 0.01).sum()) if adj.size else 0,
+            "pass": not outside and not (adj < 0.01).any(),
+        }  # fmt: skip
     (RESULTS / "tables" / "p1_g4.json").write_text(json.dumps(verdict, indent=2))
     return verdict
 
@@ -254,5 +270,72 @@ def build(results: pd.DataFrame) -> None:
     verdict = table1(results)
     aa_plots()
     table2(results)
-    if verdict:
-        print("G4:", "pass" if verdict["pass"] else "FAIL", verdict["out_of_band"])
+    gate_notes()
+    for runs, v in verdict.get("by_runs", {}).items():  # type: ignore[union-attr]
+        print(f"G4 @ {runs} runs:", "pass" if v["pass"] else "FAIL", v["out_of_band"])
+
+
+def gate_notes() -> None:
+    """Render the G1, G4 and G5 JSON verdicts as short Markdown blocks for the docs."""
+    tables = RESULTS / "tables"
+    g1_path, g4_path, g5_path = (
+        tables / "p1_g1_criteo_fidelity.json",
+        tables / "p1_g4.json",
+        tables / "p1_g5.json",
+    )
+    if g1_path.exists():
+        g1 = json.loads(g1_path.read_text())
+        m, pub, srm = g1["measured"], g1["published"], g1["srm"]
+        worst = max(g1["smd"], key=lambda f: abs(g1["smd"][f]))
+        lines = [
+            f"**G1 (Criteo fidelity): {'pass' if g1['g1_pass'] else 'FAIL'}.** "
+            f"Rows {m['rows']:,} (published {pub['rows']:,}); treatment share {m['treatment_ratio']:.4f} "
+            f"({pub['treatment_ratio']}); visit rate {100 * m['visit_rate']:.2f}% ({100 * pub['visit_rate']:.2f}%); "
+            f"conversion rate {100 * m['conversion_rate']:.2f}% ({100 * pub['conversion_rate']:.2f}%).",
+            "",
+            f"- **Sample ratio:** observed {srm['observed'][0]:,} / {srm['observed'][1]:,} against the designed 85/15: "
+            f"χ² = {srm['chi2']:.2g}, p = {srm['p_value']:.4f}. No mismatch. The split is closer to 85/15 than random "
+            "assignment would give (a binomial draw would be off by thousands of users), which is consistent with the "
+            "dataset having been subsampled to an exact ratio.",
+            f"- **Covariate balance:** the largest standardised mean difference between arms is "
+            f"{g1['max_abs_smd']:.3f} ({worst}). That is small in absolute terms but far outside sampling error at "
+            f"14M rows. A classifier predicting treatment from the 12 features reaches AUC "
+            f"{g1['treatment_classifier_auc']:.4f} on a 2M-row sample (shuffled-label reference "
+            f"{g1['shuffled_label_auc']:.4f}). The arms are therefore *not* perfectly exchangeable on covariates.",
+            "- **How the engine handles it:** the A/A simulations split users *within* one arm, so they are "
+            "unaffected. For the real treatment-versus-control comparison, the unadjusted and covariate-adjusted "
+            "estimates differ because the covariate means differ between arms; both are reported, and the difference "
+            "is attributed to this imbalance rather than averaged away.",
+        ]
+        (tables / "p1_g1.md").write_text("\n".join(lines) + "\n")
+    if g4_path.exists():
+        g4 = json.loads(g4_path.read_text())
+        lines = []
+        for runs, v in g4["by_runs"].items():
+            text = (
+                f"**G4 (A/A calibration, n ≥ 100k) at {int(runs):,} runs per cell: {'pass' if v['pass'] else 'FAIL'}.** "
+                f"{v['cells_checked']} estimator × metric × cell false-positive rates range from {v['fpr_min']:.4f} to "
+                f"{v['fpr_max']:.4f} against a 99% Monte Carlo band of {v['band'][0]:.4f}–{v['band'][1]:.4f}. "
+            )
+            text += (
+                "All are inside the band. "
+                if not v["out_of_band"]
+                else f"Outside: {'; '.join(v['out_of_band'])}. "
+            )
+            text += (
+                f"KS tests of p-value uniformity: {v['ks_tests']} tests, smallest Holm-adjusted p = "
+                f"{v['ks_min_holm_p']:.3f}, {v['ks_rejections_at_0.01']} rejections at 0.01."
+            )
+            lines += [text, ""]
+        (tables / "p1_g4.md").write_text("\n".join(lines))
+    if g5_path.exists():
+        g5 = json.loads(g5_path.read_text())
+        worst = max(g5["rows"], key=lambda r: abs(r["empirical"] - r["analytic"]) / r["mc_half_width_99"])
+        outside = [r for r in g5["rows"] if not r["within"]]
+        text = (
+            f"**G5 (Welch empirical vs analytic power): {'pass' if g5['pass'] else 'FAIL'}.** "
+            f"{len(g5['rows']) - len(outside)} of {len(g5['rows'])} (metric, n) cells agree within the 99% Monte Carlo "
+            f"half-width. Largest gap relative to that half-width: {worst['metric']} at n = {worst['n']:,}, empirical "
+            f"{worst['empirical']:.4f} vs analytic {worst['analytic']:.4f} (half-width {worst['mc_half_width_99']:.4f})."
+        )
+        (tables / "p1_g5.md").write_text(text + "\n")
