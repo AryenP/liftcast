@@ -1,0 +1,7 @@
+phase,dataset,subset,n,estimator_or_model,metric,value,ci_low,ci_high,sims,seed_start,seed_end,window,tier,backend,wall_s,peak_rss_mb,commit,timestamp,notes
+P2,m5,,30490,"M5 winner (YJ_STU), ours",wrmsse,0.5204381929269758,,,,,,eval,big (>= 32 GB),,14.938642082968727,5156.453125,uncommitted,2026-12-15T02:17:33+00:00,gate G2; published 0.520
+P2,m5,,30490,"M5 winner (YJ_STU), M5Evaluation",wrmsse,0.52043819303068,,,,,,eval,big (>= 32 GB),,14.938642082968727,5156.453125,uncommitted,2026-12-15T02:17:33+00:00,gate G2; published 0.520
+P2,m5,,30490,"M5 winner (YJ_STU), ours - M5Evaluation",wrmsse_max_abs_level_diff,1.853494580039694e-10,,,,,,eval,big (>= 32 GB),,14.938642082968727,5156.453125,uncommitted,2026-12-15T02:17:33+00:00,gate G2 PASS
+P2,m5,,30490,"SeasonalNaive, ours",wrmsse,0.8697007022454661,,,,,,BT4,big (>= 32 GB),,14.938642082968727,5156.453125,uncommitted,2026-12-15T02:17:33+00:00,parity check on validation window
+P2,m5,,30490,"SeasonalNaive, M5Evaluation",wrmsse,0.8697007023139752,,,,,,BT4,big (>= 32 GB),,14.938642082968727,5156.453125,uncommitted,2026-12-15T02:17:33+00:00,parity check on validation window
+P2,m5,,30490,"SeasonalNaive, ours - M5Evaluation",wrmsse_max_abs_level_diff,2.0856250060319326e-10,,,,,,BT4,big (>= 32 GB),,14.938642082968727,5156.453125,uncommitted,2026-12-15T02:17:33+00:00,parity check on validation window
