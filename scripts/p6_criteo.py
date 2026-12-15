@@ -118,7 +118,10 @@ def main() -> None:
         raise RuntimeError("evaluation buckets overlap the train split")
     repeats = already_scored(learner)
     if repeats and not args.smoke and not args.force:
-        raise SystemExit(f"{learner} is already in {TEST_LOG.name} ({repeats}x); use --force to re-score")
+        print(
+            f"{learner} is already in {TEST_LOG.name} ({repeats}x); skipping. --force scores it again (logged)."
+        )
+        return
 
     params = {**json.loads(CV_FILE.read_text())["selected"], "n_jobs": N_THREADS, "random_state": SEED}
     config = {

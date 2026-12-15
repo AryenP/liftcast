@@ -1,0 +1,20 @@
+phase,dataset,subset,n,estimator_or_model,metric,value,ci_low,ci_high,sims,seed_start,seed_end,window,tier,backend,wall_s,peak_rss_mb,commit,timestamp,notes
+P2,m5,,30490,Chronos_bolt_small,wrmsse,1.0400448220524283,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_1,1.0589781937135208,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_2,1.0313817188770809,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_3,1.0365084664881692,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_4,1.0855662030433302,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_5,1.1356817222788615,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_6,1.051281252252491,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_7,1.0877469841011138,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_8,1.0247336066844335,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_9,1.0445208186937636,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_10,1.04627579786071,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_11,0.9718857587161492,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,wrmsse_level_12,0.9059773419195144,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,config=c9e5f4d4f5; final-log invocation 1 of this model
+P2,m5,,30490,Chronos_bolt_small,coverage_50,0.4970013587593122,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,Chronos_bolt_small,interval_width_50,1.5191733483563548,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,Chronos_bolt_small,coverage_80,0.7969521623014572,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,Chronos_bolt_small,interval_width_80,2.9678608440656937,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,Chronos_bolt_small,coverage_95,0.9495619172562433,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,Chronos_bolt_small,interval_width_95,5.202632144844528,,,,,,eval,big (>= 32 GB),,23.047977249952964,3529.59375,d1539f3,2026-12-15T06:07:38+00:00,"split-conformal, calibrated on BT1-4; bottom level"

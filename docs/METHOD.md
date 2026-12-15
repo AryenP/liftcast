@@ -229,16 +229,42 @@ Every covariate is a function of days strictly before the window start. The dire
 model is trained on earlier 28-day windows only (an assertion in `liftcast/bridge/panel.py`
 checks the last training target ends before the window starts).
 
+**Covariates.** Prior 7, 28 and 91-day means; seasonal naive (the last seven days repeated,
+summed over the window); CUPAC, the direct LightGBM model above; and two forecasts summed over
+the window (`scripts/p5_forecasts.py`): `LGBM_nonrec` from section 7, retrained at each window's
+origin, and Chronos-Bolt (small) zero-shot on 512 days of context, using the mean of its
+deciles. Both forecasters were fixed before these runs, and their forecasts were written before
+the M5 evaluation window was scored. The LightGBM configuration was chosen on backtests BT1-BT3,
+which share dates with the last three windows; its mean variance reduction is 86.2% in the first
+three windows and in the last three.
+
+<!-- BEGIN p5_by_window -->
+**Variance reduction by window, complete randomisation.**
+
+| Covariate | Nov 9-Dec 6, 2015 (d_1746-1773) | Dec 7, 2015-Jan 3, 2016 (d_1774-1801) | Jan 4-Jan 31, 2016 (d_1802-1829) | Feb 1-Feb 28, 2016 (d_1830-1857) | Feb 29-Mar 27, 2016 (d_1858-1885) | Mar 28-Apr 24, 2016 (d_1886-1913) |
+|---|---:|---:|---:|---:|---:|---:|
+| CUPED, prior-28-day mean | 88.0% | 75.8% | 69.7% | 88.2% | 88.1% | 89.0% |
+| CUPED, 7/28/91-day means | 90.0% | 83.5% | 83.1% | 89.6% | 88.8% | 90.2% |
+| Seasonal-naive forecast as covariate | 86.6% | 82.7% | 68.4% | 85.7% | 85.7% | 86.3% |
+| CUPAC (LightGBM on pre-window features) | 90.9% | 86.5% | 75.0% | 88.1% | 88.8% | 90.7% |
+| Forecast as covariate (M5 LightGBM forecaster) | 90.5% | 85.8% | 82.2% | 85.1% | 82.7% | 90.8% |
+| Forecast as covariate (Chronos, zero-shot) | 90.7% | 87.7% | 83.1% | 89.8% | 84.6% | 90.4% |
+| Forecast + prior-28-day mean (Lin) | 90.7% | 85.4% | 82.0% | 88.8% | 88.2% | 91.0% |
+<!-- END p5_by_window -->
+
 <!-- BEGIN p5_table5 -->
 **Complete randomisation** (6 windows × 5,000 re-randomisations; variance reduction, bias and units are means across windows, coverage and FPR are pooled)
 
 | Estimator | ρ | Variance reduction vs diff-in-means (range across windows) | Bias at δ = 1%, units | Coverage, δ = 1% | FPR, δ = 0 | Coverage, heterogeneous effect | Units for 80% power at δ = 1% |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Difference in means | — | 0 | +0.0073 (6/6 windows within MC error) | 95.12% | 4.89% | 95.13% | 1,554,993 |
+| Difference in means | — | 0 | +0.0073 (6/6 windows within MC error) | 95.12% | 4.89% | 95.12% | 1,554,993 |
 | CUPED, prior-28-day mean | 0.911 | 83.1% (69.7–89.0) | +0.0014 (6/6 windows within MC error) | 95.06% | 4.95% | 95.04% | 259,491 (83% fewer) |
-| CUPED, 7/28/91-day means | — | 87.5% (83.1–90.2) | -0.0008 (6/6 windows within MC error) | 94.98% | 5.00% | 94.99% | 192,901 (88% fewer) |
-| Seasonal-naive forecast as covariate | 0.909 | 82.6% (68.4–86.6) | -0.0000 (6/6 windows within MC error) | 94.99% | 5.00% | 94.99% | 268,889 (83% fewer) |
-| CUPAC (LightGBM on pre-window features) | 0.931 | 86.7% (75.0–91.0) | +0.0018 (6/6 windows within MC error) | 95.12% | 4.89% | 95.14% | 204,981 (87% fewer) |
+| CUPED, 7/28/91-day means | — | 87.5% (83.1–90.2) | -0.0008 (6/6 windows within MC error) | 94.98% | 5.00% | 95.00% | 192,901 (88% fewer) |
+| Seasonal-naive forecast as covariate | 0.909 | 82.6% (68.4–86.6) | -0.0000 (6/6 windows within MC error) | 94.99% | 5.00% | 95.00% | 268,889 (83% fewer) |
+| CUPAC (LightGBM on pre-window features) | 0.931 | 86.7% (75.0–90.9) | +0.0018 (6/6 windows within MC error) | 95.08% | 4.89% | 95.06% | 205,076 (87% fewer) |
+| Forecast as covariate (M5 LightGBM forecaster) | 0.929 | 86.2% (82.2–90.8) | -0.0001 (5/6 windows within MC error) | 95.24% | 4.76% | 95.25% | 213,900 (86% fewer) |
+| Forecast as covariate (Chronos, zero-shot) | 0.936 | 87.7% (83.1–90.7) | +0.0013 (6/6 windows within MC error) | 95.01% | 4.99% | 95.01% | 189,646 (88% fewer) |
+| Forecast + prior-28-day mean (Lin) | — | 87.7% (82.0–91.0) | -0.0006 (5/6 windows within MC error) | 94.96% | 5.03% | 94.96% | 190,193 (88% fewer) |
 
 Gate G8 bands for 30,000 pooled runs: coverage 94.68–95.32%, FPR 4.68–5.32%. † = outside the band.
 
@@ -248,11 +274,16 @@ Gate G8 bands for 30,000 pooled runs: coverage 94.68–95.32%, FPR 4.68–5.32%.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Difference in means | — | 0 | -0.0040 (6/6 windows within MC error) | 95.78% | 4.21% | 95.79% | 1,445,572 |
 | CUPED, prior-28-day mean | 0.911 | 82.1% (70.1–87.3) | -0.0062 (5/6 windows within MC error) | 95.03% | 4.97% | 95.02% | 258,283 (82% fewer) |
-| CUPED, 7/28/91-day means | — | 86.8% (82.8–89.7) | -0.0056 (5/6 windows within MC error) | 95.08% | 4.92% | 95.08% | 190,350 (87% fewer) |
-| Seasonal-naive forecast as covariate | 0.909 | 81.8% (67.9–86.2) | -0.0051 (5/6 windows within MC error) | 95.21% | 4.78% | 95.21% | 263,322 (82% fewer) |
-| CUPAC (LightGBM on pre-window features) | 0.931 | 86.0% (74.9–90.6) | -0.0056 (5/6 windows within MC error) | 95.17% | 4.83% | 95.18% | 201,831 (86% fewer) |
+| CUPED, 7/28/91-day means | — | 86.8% (82.8–89.7) | -0.0056 (5/6 windows within MC error) | 95.08% | 4.92% | 95.06% | 190,350 (87% fewer) |
+| Seasonal-naive forecast as covariate | 0.909 | 81.8% (67.9–86.2) | -0.0051 (5/6 windows within MC error) | 95.21% | 4.78% | 95.20% | 263,322 (82% fewer) |
+| CUPAC (LightGBM on pre-window features) | 0.931 | 86.0% (75.0–90.5) | -0.0053 (5/6 windows within MC error) | 95.16% | 4.84% | 95.17% | 201,960 (86% fewer) |
+| Forecast as covariate (M5 LightGBM forecaster) | 0.929 | 85.2% (81.1–89.6) | -0.0054 (5/6 windows within MC error) | 95.07% | 4.93% | 95.08% | 213,654 (85% fewer) |
+| Forecast as covariate (Chronos, zero-shot) | 0.936 | 87.0% (82.8–90.3) | -0.0053 (4/6 windows within MC error) | 95.15% | 4.86% | 95.16% | 187,992 (87% fewer) |
+| Forecast + prior-28-day mean (Lin) | — | 86.8% (82.3–90.0) | -0.0052 (5/6 windows within MC error) | 94.97% | 5.04% | 94.97% | 190,085 (87% fewer) |
 
 Gate G8 bands for 30,000 pooled runs: coverage 94.68–95.32%, FPR 4.68–5.32%. † = outside the band.
+
+Under stratified assignment the difference in means is analysed without a stratum adjustment, so its interval is conservative by design (coverage above 95%, FPR below 5%); the gate there only fails an estimator that is anti-conservative.
 <!-- END p5_table5 -->
 
 ## 7. Forecast accuracy
@@ -263,10 +294,106 @@ non-zero sale. Series are weighted by their dollar sales in the 28 days before t
 the 12 hierarchy levels are weighted equally. Gate G2 checks our implementation against the
 reference scorer.
 
+**Gate G2: pass.** Our scorer and the reference `M5Evaluation` scorer both give 0.520438 for
+the winning submission on the evaluation window (largest per-level difference 1.9e-10) and
+0.869701 for seasonal naive on BT4 ([table](../results/tables/m5_g2.md)).
+
+**Protocol.** Four backtest windows, BT1 d_1830-1857, BT2 d_1858-1885, BT3 d_1886-1913 and
+BT4 d_1914-1941 (the official validation window). For each, models are trained on the days
+before the window only. The model, its features and its hyperparameters are chosen on the mean
+WRMSSE over BT1-BT4, ties broken by BT4. Only then is a model retrained on d_1-d_1941 and
+scored on the evaluation window d_1942-1969, through `scripts/m5_final.py`, which appends a line
+to [`results/m5_final_log.csv`](../results/m5_final_log.csv) on every invocation (gate G6). The
+final configuration was committed with its backtest scores (`d1539f3`) before any model was
+scored on the evaluation window.
+
+**Intervals (gate G10).** Split-conformal: residuals of the four backtest forecasts, grouped
+into bins of the point forecast because the spread of count demand grows with its level, give
+the interval offsets. Coverage is measured on the evaluation window at the item-store level and
+reported whatever it is.
+
+<!-- BEGIN m5_table3 -->
+**Table 3. M5 accuracy, WRMSSE (lower is better).** Backtests BT1-BT4 are d_1830-1941 in four
+28-day blocks (BT4 is the official validation window), and every choice was made on their
+mean. Eval is d_1942-1969, scored once per model through `scripts/m5_final.py`
+(`results/m5_final_log.csv`). **Bold** is the model chosen on the backtests.
+
+| Model | What it is | Mean BT1-4 | BT4 | Eval | Wall time | Peak RAM |
+|---|---|---:|---:|---:|---|---:|
+| Naive | last day's sales, repeated | 1.5869 | 1.4639 | 1.7520 | 0 s (4 backtests), 0 s (final fit) | 4.5 GiB |
+| SeasonalNaive | same weekday last week | 0.9256 | 0.8697 | 0.8470 | 0 s (4 backtests), 0 s (final fit) | 4.4 GiB |
+| ES_bu | exponential smoothing (AutoETS) per item-store, summed up the hierarchy | 0.7865 | 0.7741 | 0.6772 | 377 s (4 backtests), 34 s (final fit) | 3.7 GiB |
+| Chronos_bolt_small_median | zero-shot foundation model, median forecast | 2.0465 | 2.0950 | n/a | 84 s (4 backtests) | 2.0 GiB |
+| Chronos_bolt_small | zero-shot foundation model, mean of its deciles | 1.2011 | 1.2338 | 1.0400 | 81 s (4 backtests), 23 s (final fit) | 3.7 GiB |
+| LGBM_nonrec | LightGBM, Tweedie loss, lags of 28-56 days, all 28 days at once | 0.6411 | 0.6330 | 0.6030 | 1235 s (4 backtests), 127 s (final fit) | 9.2 GiB |
+| LGBM_rec | LightGBM, Tweedie loss, lags of 1-28 days, one day at a time | 0.7272 | 0.5223 | 0.8775 | 895 s (4 backtests), 173 s (final fit) | 9.8 GiB |
+| **LGBM_blend** | average of the two LightGBM forecasts | 0.6067 | 0.5342 | 0.6674 | 3 s (4 backtests), 0 s (final fit) | 4.9 GiB |
+| M5 winner (YJ_STU) | published score, reproduced by gate G2; not our model | n/a | n/a | 0.520 | n/a | n/a |
+
+Peak RAM is the peak resident set size of the scoring process (it includes the data and
+the WRMSSE scorer; statsforecast worker processes are not counted). Wall time is the
+model call only, on a shared machine.
+<!-- END m5_table3 -->
+
+<!-- BEGIN m5_per_level -->
+**Per-level WRMSSE, evaluation window d_1942-1969.**
+
+| Level | ES_bu | Chronos_bolt_small | LGBM_nonrec | LGBM_rec | LGBM_blend | M5 winner (published) |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 total | 0.4332 | 1.0590 | 0.3298 | 0.8787 | 0.4983 | 0.1989 |
+| 2 state | 0.5162 | 1.0314 | 0.4046 | 0.8490 | 0.5298 | 0.3097 |
+| 3 store | 0.5805 | 1.0365 | 0.4807 | 0.8319 | 0.5544 | 0.3997 |
+| 4 category | 0.4879 | 1.0856 | 0.3748 | 0.8478 | 0.5095 | 0.2766 |
+| 5 department | 0.5764 | 1.1357 | 0.4740 | 0.8512 | 0.5584 | 0.3651 |
+| 6 state x cat | 0.5842 | 1.0513 | 0.4717 | 0.8392 | 0.5715 | 0.3896 |
+| 7 state x dept | 0.6665 | 1.0877 | 0.5614 | 0.8481 | 0.6251 | 0.4741 |
+| 8 store x cat | 0.6450 | 1.0247 | 0.5511 | 0.8209 | 0.6039 | 0.4799 |
+| 9 store x dept | 0.7309 | 1.0445 | 0.6429 | 0.8405 | 0.6741 | 0.5728 |
+| 10 item | 1.0153 | 1.0463 | 1.0433 | 1.0361 | 1.0163 | 0.9656 |
+| 11 item x state | 0.9727 | 0.9719 | 0.9823 | 0.9753 | 0.9633 | 0.9289 |
+| 12 item x store | 0.9175 | 0.9060 | 0.9195 | 0.9117 | 0.9046 | 0.8842 |
+
+**Per-level WRMSSE, BT4 d_1914-1941.**
+
+| Level | ES_bu | Chronos_bolt_small | LGBM_nonrec | LGBM_rec | LGBM_blend |
+|---|---:|---:|---:|---:|---:|
+| 1 total | 0.6987 | 1.4405 | 0.4885 | 0.2831 | 0.3043 |
+| 2 state | 0.7073 | 1.3548 | 0.5025 | 0.3452 | 0.3537 |
+| 3 store | 0.7418 | 1.3255 | 0.5737 | 0.4365 | 0.4619 |
+| 4 category | 0.7207 | 1.4211 | 0.5152 | 0.3281 | 0.3583 |
+| 5 department | 0.7950 | 1.4466 | 0.5499 | 0.4275 | 0.4254 |
+| 6 state x cat | 0.7326 | 1.3259 | 0.5463 | 0.4020 | 0.4192 |
+| 7 state x dept | 0.7897 | 1.3301 | 0.5804 | 0.4951 | 0.4894 |
+| 8 store x cat | 0.7589 | 1.2559 | 0.6252 | 0.4975 | 0.5281 |
+| 9 store x dept | 0.8105 | 1.2308 | 0.6764 | 0.5900 | 0.6032 |
+| 10 item | 0.8405 | 0.9358 | 0.8475 | 0.8124 | 0.8152 |
+| 11 item x state | 0.8465 | 0.8852 | 0.8471 | 0.8235 | 0.8248 |
+| 12 item x store | 0.8475 | 0.8539 | 0.8431 | 0.8267 | 0.8266 |
+<!-- END m5_per_level -->
+
 Post-hoc caveat: the M5 leaderboard and the winning methods are public. A score here is not
 comparable to a rank in the live competition.
 
-## 8. Known limits
+## 8. Uplift models (gate G9)
+
+Train on Criteo hash buckets 0-699, test on 700-999. Base-learner size is chosen by
+cross-validation inside the train split on the log-loss of the outcome model, not on an uplift
+metric. Each learner is scored on the test split once, and every scoring is a line in
+[`results/p6_test_log.csv`](../results/p6_test_log.csv); a second scoring needs `--force` and
+is logged too. The propensity is the design value 0.85. Qini and AUUC follow scikit-uplift's
+definitions, and G9 checks equality on 200,000 test rows with a heavily tied score, so tie
+handling is exercised. Intervals resample the 300 test buckets. Details and results:
+[UPLIFT.md](UPLIFT.md).
+
+## 9. Empirical Bayes on Upworthy (gate G11)
+
+The analysis plan, the prior family and the primary outcome were fixed on the exploratory set
+and committed and pushed in [PREREGISTRATION.md](PREREGISTRATION.md) (`39cc6f6`).
+`liftcast.data.upworthy.load_confirmatory` runs `git fetch` and refuses to download the
+confirmatory file unless that document is in a commit on `origin/main`. The confirmatory script
+ran once. Results: [UPWORTHY.md](UPWORTHY.md).
+
+## 10. Known limits
 
 - Unit-level independence is assumed everywhere. Marketplace or store-level experiments where
   one unit's treatment affects another's outcome (interference) need cluster or switchback
@@ -278,7 +405,7 @@ comparable to a rank in the live competition.
 - The ASOS authors state that their dataset does not represent ASOS's overall business or
   experimentation programme.
 
-## 9. Gate summary
+## 11. Gate summary
 
 <!-- BEGIN gates -->
 | Gate | Checks that | Verdict | Evidence |
@@ -288,11 +415,11 @@ comparable to a rank in the live competition.
 | G3 | Estimators match statsmodels HC2 (1e-8) and a bootstrap (2%) | FAIL | outside tolerance: cuped se (largest relative difference 3.9e-03); everything else passes |
 | G4 | A/A false-positive rate inside the 99% band at n ≥ 100k; p-values uniform | FAIL | 10,000 runs: 63/64 cells in band (range 0.0442–0.0554); 100,000 runs: 15/16 cells in band (range 0.0481–0.0505); KS uniformity never rejected |
 | G5 | Simulated Welch power equals the analytic formula within Monte Carlo error | FAIL | 5/10 cells agree; misses are rare-event, small-arm cells |
-| G6 | Every look at the M5 evaluation window is logged | not run | no model has been scored on it |
+| G6 | Every look at the M5 evaluation window is logged | pass | 7 logged runs over 7 models; no model scored twice |
 | G7 | Sequential boundaries match published values; valid methods keep FPR ≤ 5.56% | pass | 10 boundaries within 5e-4 of Jennison & Turnbull; FPR 0.0105–0.0485 |
-| G8 | Bridge estimators: coverage and FPR inside the Monte Carlo band | pass | coverage 94.98–95.78%, FPR 4.21–5.00% over 30,000 runs |
-| G9 | Qini and AUUC match scikit-uplift | not run | uplift phase not completed |
-| G10 | Forecast interval coverage is measured, not assumed | not run |  |
-| G11 | Preregistration committed before the confirmatory data is read | not run | Upworthy phase not completed; the confirmatory file has never been downloaded |
-| G12 | Every backend returns the same p-values for the same assignments | not run |  |
+| G8 | Bridge estimators: coverage and FPR inside the Monte Carlo band | pass | coverage 94.96–95.78%, FPR 4.21–5.04% over 30,000 runs |
+| G9 | Qini and AUUC match scikit-uplift | pass | largest relative difference 0.0e+00 on 200,000 Criteo rows with a heavily tied score (tolerance 1e-6) |
+| G10 | Forecast interval coverage is measured, not assumed | pass | LGBM_blend (chosen on backtests), item-store level, split-conformal calibrated on BT1-4, measured on the evaluation window: nominal 50% → 49.8%, nominal 80% → 79.8%, nominal 95% → 95.0% |
+| G11 | Preregistration committed before the confirmatory data is read | pass | registered in commit 39cc6f6 (2026-12-15 04:53 UTC); confirmatory results recorded 05:00 UTC; the loader refuses the file until the commit is on origin/main |
+| G12 | Every backend returns the same p-values for the same assignments | pass | 6 backends vs NumPy on 11.9M users; largest relative difference 0.0e+00 |
 <!-- END gates -->

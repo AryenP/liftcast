@@ -25,7 +25,23 @@ LEVEL_NAMES = [
     "12 item x store",
 ]  # fmt: skip
 ORDER = ["Naive", "SeasonalNaive", "Croston_bu", "TSB_bu", "ADIDA_bu", "IMAPA_bu", "Theta_bu",
-         "ARIMA_bu", "ES_bu", "LGBM_nonrec", "LGBM_rec", "LGBM_blend"]  # fmt: skip
+         "ARIMA_bu", "ES_bu", "Chronos_bolt_small_median", "Chronos_bolt_small", "LGBM_nonrec",
+         "LGBM_rec", "LGBM_blend"]  # fmt: skip
+WINNER = "M5 winner (published)"
+PER_LEVEL_MODELS = ["ES_bu", "Chronos_bolt_small", "LGBM_nonrec", "LGBM_rec", "LGBM_blend"]
+PLOT_MODELS = ["ES_bu", "LGBM_nonrec", "LGBM_rec", "LGBM_blend"]
+COLORS = {"ES_bu": "#9aa0a6", "LGBM_nonrec": "#7fb3f5", "LGBM_rec": "#e8a05c", "LGBM_blend": "#1f6feb",
+          WINNER: "#3c4043"}  # fmt: skip
+DESCRIPTION = {
+    "Naive": "last day's sales, repeated",
+    "SeasonalNaive": "same weekday last week",
+    "ES_bu": "exponential smoothing (AutoETS) per item-store, summed up the hierarchy",
+    "Chronos_bolt_small_median": "zero-shot foundation model, median forecast",
+    "Chronos_bolt_small": "zero-shot foundation model, mean of its deciles",
+    "LGBM_nonrec": "LightGBM, Tweedie loss, lags of 28-56 days, all 28 days at once",
+    "LGBM_rec": "LightGBM, Tweedie loss, lags of 1-28 days, one day at a time",
+    "LGBM_blend": "average of the two LightGBM forecasts",
+}
 
 
 def load_rows() -> pd.DataFrame:
@@ -45,15 +61,15 @@ def table3(rows: pd.DataFrame) -> tuple[str, list[str]]:
     wall = total.pivot_table(index="estimator_or_model", columns="window", values="wall_s")
     rss = rows.groupby("estimator_or_model")["peak_rss_mb"].max()
     models = sorted(score.index, key=lambda m: ORDER.index(m) if m in ORDER else len(ORDER))
+    chosen = score["mean_BT1-4"].idxmin()
     lines = [
-        "# Table 3: M5 accuracy (WRMSSE, lower is better)",
+        "**Table 3. M5 accuracy, WRMSSE (lower is better).** Backtests BT1-BT4 are d_1830-1941 in four",
+        "28-day blocks (BT4 is the official validation window), and every choice was made on their",
+        "mean. Eval is d_1942-1969, scored once per model through `scripts/m5_final.py`",
+        "(`results/m5_final_log.csv`). **Bold** is the model chosen on the backtests.",
         "",
-        "Backtest windows BT1-BT4 are d_1830-1941 in four 28-day blocks (BT4 is the official",
-        "validation window); every choice was made on their mean. Eval is d_1942-1969, scored",
-        "once per model through `scripts/m5_final.py` (see `results/m5_final_log.csv`).",
-        "",
-        "| Model | Mean BT1-4 | BT4 | Eval | wall time | peak RAM | notes |",
-        "|---|---|---|---|---|---|---|",
+        "| Model | What it is | Mean BT1-4 | BT4 | Eval | Wall time | Peak RAM |",
+        "|---|---|---:|---:|---:|---|---:|",
     ]
     for model in models:
         get = score.loc[model].get
@@ -64,14 +80,14 @@ def table3(rows: pd.DataFrame) -> tuple[str, list[str]]:
             walls.append(f"{bt_wall:.0f} s (4 backtests)")
         if ev_wall is not None and not pd.isna(ev_wall):
             walls.append(f"{ev_wall:.0f} s (final fit)")
-        note = total.loc[total["estimator_or_model"] == model, "notes"].iloc[0].split(";")[0]
+        name = f"**{model}**" if model == chosen else model
         lines.append(
-            f"| {model} | {_fmt(get('mean_BT1-4'))} | {_fmt(get('BT4'))} | {_fmt(get('eval'))} "
-            f"| {', '.join(walls)} | {rss[model] / 1024:.1f} GiB | {note} |"
+            f"| {name} | {DESCRIPTION.get(model, '')} | {_fmt(get('mean_BT1-4'))} | {_fmt(get('BT4'))} "
+            f"| {_fmt(get('eval'))} | {', '.join(walls)} | {rss[model] / 1024:.1f} GiB |"
         )
     lines.append(
-        f"| M5 winner (YJ_STU) | n/a | n/a | {PUBLISHED_WINNER:.3f} | n/a | n/a "
-        "| published; reproduced by gate G2, not our model |"
+        f"| M5 winner (YJ_STU) | published score, reproduced by gate G2; not our model | n/a | n/a "
+        f"| {PUBLISHED_WINNER:.3f} | n/a | n/a |"
     )
     lines += [
         "",
@@ -90,6 +106,32 @@ def per_level(rows: pd.DataFrame, models: list[str], window: str) -> pd.DataFram
     return frame.reindex(columns=[m for m in models if m in frame.columns])
 
 
+def diagnostics(rows: pd.DataFrame) -> None:
+    """Volume ratios per backtest and the recursive/non-recursive gap (``scripts/m5_diagnostics.py``)."""
+    volume = rows[rows["metric"] == "volume_ratio"]
+    if not volume.empty:
+        frame = volume.pivot_table(index="estimator_or_model", columns="window", values="value")
+        frame = frame.reindex([m for m in ORDER if m in frame.index])
+        lines = ["**Forecast volume relative to actual sales** (total forecast over all item-stores and 28 days, "
+                 "divided by total actual sales; 1.000 is unbiased in total).", "",
+                 "| Model | " + " | ".join(frame.columns) + " |", "|---|" + "---:|" * frame.shape[1]]  # fmt: skip
+        lines += [f"| {m} | " + " | ".join(f"{v:.3f}" for v in frame.loc[m]) + " |" for m in frame.index]
+        (RESULTS / "tables" / "m5_volume.md").write_text("\n".join(lines) + "\n")
+    gap = rows[rows["metric"].str.startswith("rec_over_nonrec")]
+    if not gap.empty:
+        frame = gap.pivot_table(index="window", columns="metric", values="value")
+        lines = ["**Recursive over non-recursive LightGBM, ratio of total forecasts.** Day 1 is forecast "
+                 "from real sales only; from day 2 the recursive model reads its own forecasts.", "",
+                 "| Window | Day 1 | Days 2-28 |", "|---|---:|---:|"]  # fmt: skip
+        for window in [w for w in ("BT1", "BT2", "BT3", "BT4", "eval") if w in frame.index]:
+            day1, rest = (
+                frame.loc[window, "rec_over_nonrec_day1"],
+                frame.loc[window, "rec_over_nonrec_days2_28"],
+            )
+            lines.append(f"| {window} | {day1:.3f} | {rest:.3f} |")
+        (RESULTS / "tables" / "m5_recursive_gap.md").write_text("\n".join(lines) + "\n")
+
+
 def main() -> None:
     """Write the tables and the plot."""
     rows = load_rows()
@@ -99,47 +141,45 @@ def main() -> None:
     (RESULTS / "tables" / "m5_table3.md").write_text(text)
     print(text)
 
-    means = rows[(rows["metric"] == "wrmsse") & (rows["window"] == "mean_BT1-4")]
-    lgbm = means[means["estimator_or_model"].str.startswith("LGBM")]
-    chosen = ["ES_bu"] if "ES_bu" in models else []
-    if len(lgbm):
-        chosen.append(lgbm.sort_values("value")["estimator_or_model"].iloc[0])
-    lines = ["# Per-level WRMSSE (12 M5 aggregation levels)", ""]
-    for window in ("BT4", "eval"):
-        frame = per_level(rows, chosen, window)
+    shown = [m for m in PER_LEVEL_MODELS if m in models]
+    g2 = pd.read_csv(RESULTS / "rows" / "p2_g2.csv")
+    lines = []
+    for window, label in (("eval", "evaluation window d_1942-1969"), ("BT4", "BT4 d_1914-1941")):
+        frame = per_level(rows, shown, window)
         if frame.empty:
             continue
-        lines += [f"## Window: {window}", "", "| Level | " + " | ".join(frame.columns) + " |",
-                  "|---|" + "---|" * frame.shape[1]]  # fmt: skip
+        winner = g2[g2["metric"].str.startswith("wrmsse_level_") & (g2["window"] == window)]
+        if len(winner):
+            frame[WINNER] = winner["value"].to_numpy()
+        lines += [f"**Per-level WRMSSE, {label}.**", "",
+                  "| Level | " + " | ".join(frame.columns) + " |", "|---|" + "---:|" * frame.shape[1]]  # fmt: skip
         for level, values in frame.iterrows():
-            cells = " | ".join(_fmt(v) for v in values)
-            lines.append(f"| {LEVEL_NAMES[level - 1]} | {cells} |")
+            lines.append(f"| {LEVEL_NAMES[level - 1]} | " + " | ".join(_fmt(v) for v in values) + " |")
         lines.append("")
-    lines.append("The best LightGBM model is the one with the lowest mean WRMSSE over BT1-BT4.")
-    (RESULTS / "tables" / "m5_per_level.md").write_text("\n".join(lines) + "\n")
+    (RESULTS / "tables" / "m5_per_level.md").write_text("\n".join(lines))
     print("\n".join(lines))
 
+    diagnostics(rows)
+
     window = "eval" if (rows["window"] == "eval").any() else "BT4"
-    frame = per_level(rows, chosen, window)
-    g2 = pd.read_csv(RESULTS / "rows" / "p2_g2.csv")
+    frame = per_level(rows, [m for m in PLOT_MODELS if m in models], window)
     winner = g2[g2["metric"].str.startswith("wrmsse_level_") & (g2["window"] == window)]
     if len(winner):
-        frame["M5 winner (published forecasts)"] = winner["value"].to_numpy()
-    colors = ["#8a8f98", "#1f6feb", "#d97706"]
-    fig, ax = plt.subplots(figsize=(10, 4.5))
-    width = 0.8 / frame.shape[1]
+        frame[WINNER] = winner["value"].to_numpy()
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    width = 0.84 / frame.shape[1]
     for j, name in enumerate(frame.columns):
         ax.bar(frame.index + (j - (frame.shape[1] - 1) / 2) * width, frame[name], width,
-               label=name, color=colors[j % len(colors)])  # fmt: skip
+               label=name, color=COLORS.get(name, "#5f6368"))  # fmt: skip
     ax.set_xticks(frame.index)
     ax.set_xticklabels([n.split(" ", 1)[1] for n in LEVEL_NAMES], rotation=35, ha="right")
-    ax.set_ylabel("weighted RMSSE of the level")
+    ax.set_ylabel("WRMSSE of the level")
     label = "evaluation window d_1942-1969" if window == "eval" else "BT4 d_1914-1941"
-    ax.set_title(f"M5 WRMSSE by aggregation level ({label})", loc="left")
+    ax.set_title(f"M5 WRMSSE by aggregation level, {label}", loc="left")
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(axis="y", alpha=0.3)
     ax.set_axisbelow(True)
-    ax.legend(frameon=False)
+    ax.legend(frameon=False, ncol=3, fontsize=9)
     fig.tight_layout()
     fig.savefig(RESULTS / "plots" / "m5_per_level_wrmsse.png", dpi=160)
 

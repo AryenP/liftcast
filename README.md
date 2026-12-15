@@ -35,39 +35,91 @@ imbalance found in the Criteo data are in [docs/WRITEUP-aa.md](docs/WRITEUP-aa.m
 
 ### 2. M5 demand forecasts, with the evaluation window scored once
 
-42,840 Walmart series over 12 aggregation levels, scored by WRMSSE. Models are chosen on four
-rolling backtests; the evaluation window is scored once per model and every run is logged in
-[`results/m5_final_log.csv`](results/m5_final_log.csv).
+42,840 Walmart series over 12 aggregation levels, scored by WRMSSE. The model was chosen on four
+rolling backtests and committed before the evaluation window was scored. That window was then
+scored once per model, and every run is logged in
+[`results/m5_final_log.csv`](results/m5_final_log.csv). The chosen blend scored 0.667. Its
+recursive half, the best model on the official validation window, collapsed to 0.878 once it fed
+on its own forecasts, while the non-recursive half alone scored 0.603. The reported number stays
+0.667, because switching now would be choosing on the evaluation window.
 
 <!-- BEGIN m5_table3 -->
-_not yet measured_
+**Table 3. M5 accuracy, WRMSSE (lower is better).** Backtests BT1-BT4 are d_1830-1941 in four
+28-day blocks (BT4 is the official validation window), and every choice was made on their
+mean. Eval is d_1942-1969, scored once per model through `scripts/m5_final.py`
+(`results/m5_final_log.csv`). **Bold** is the model chosen on the backtests.
+
+| Model | What it is | Mean BT1-4 | BT4 | Eval | Wall time | Peak RAM |
+|---|---|---:|---:|---:|---|---:|
+| Naive | last day's sales, repeated | 1.5869 | 1.4639 | 1.7520 | 0 s (4 backtests), 0 s (final fit) | 4.5 GiB |
+| SeasonalNaive | same weekday last week | 0.9256 | 0.8697 | 0.8470 | 0 s (4 backtests), 0 s (final fit) | 4.4 GiB |
+| ES_bu | exponential smoothing (AutoETS) per item-store, summed up the hierarchy | 0.7865 | 0.7741 | 0.6772 | 377 s (4 backtests), 34 s (final fit) | 3.7 GiB |
+| Chronos_bolt_small_median | zero-shot foundation model, median forecast | 2.0465 | 2.0950 | n/a | 84 s (4 backtests) | 2.0 GiB |
+| Chronos_bolt_small | zero-shot foundation model, mean of its deciles | 1.2011 | 1.2338 | 1.0400 | 81 s (4 backtests), 23 s (final fit) | 3.7 GiB |
+| LGBM_nonrec | LightGBM, Tweedie loss, lags of 28-56 days, all 28 days at once | 0.6411 | 0.6330 | 0.6030 | 1235 s (4 backtests), 127 s (final fit) | 9.2 GiB |
+| LGBM_rec | LightGBM, Tweedie loss, lags of 1-28 days, one day at a time | 0.7272 | 0.5223 | 0.8775 | 895 s (4 backtests), 173 s (final fit) | 9.8 GiB |
+| **LGBM_blend** | average of the two LightGBM forecasts | 0.6067 | 0.5342 | 0.6674 | 3 s (4 backtests), 0 s (final fit) | 4.9 GiB |
+| M5 winner (YJ_STU) | published score, reproduced by gate G2; not our model | n/a | n/a | 0.520 | n/a | n/a |
+
+Peak RAM is the peak resident set size of the scoring process (it includes the data and
+the WRMSSE scorer; statsforecast worker processes are not counted). Wall time is the
+model call only, on a shared machine.
 <!-- END m5_table3 -->
 
 The M5 leaderboard and the winning methods have been public since 2020. A score here was
 obtained with that knowledge and is not comparable to a result in the live competition. See
 [docs/WRITEUP-m5.md](docs/WRITEUP-m5.md) and the [model card](docs/MODEL_CARD.md).
 
-### 3. A forecast is a strong experiment covariate
+### 3. A model forecast is a better experiment covariate than last month's sales
 
 Treat 30,490 item-store series as experiment units, inject a known effect into 28-day windows,
 and compare covariates for variance reduction. Coverage and false-positive rate are measured for
-every estimator, so the reduction is not bought with a broken interval.
+every estimator, so the reduction is not bought with a broken interval. A zero-shot Chronos
+forecast, which loses to seasonal naive in Table 3, makes the best single covariate: CUPED
+absorbs its bias, and it cuts the units needed for 80% power by 27% against the prior 28-day
+mean. Most of that gain comes from the two windows around Christmas, where last month's sales
+are a poor guide.
 
 <!-- BEGIN p5_headline -->
 **Complete randomisation** (6 windows × 5,000 re-randomisations; variance reduction, bias and units are means across windows, coverage and FPR are pooled)
 
 | Estimator | ρ | Variance reduction vs diff-in-means (range across windows) | Bias at δ = 1%, units | Coverage, δ = 1% | FPR, δ = 0 | Coverage, heterogeneous effect | Units for 80% power at δ = 1% |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Difference in means | — | 0 | +0.0073 (6/6 windows within MC error) | 95.12% | 4.89% | 95.13% | 1,554,993 |
+| Difference in means | — | 0 | +0.0073 (6/6 windows within MC error) | 95.12% | 4.89% | 95.12% | 1,554,993 |
 | CUPED, prior-28-day mean | 0.911 | 83.1% (69.7–89.0) | +0.0014 (6/6 windows within MC error) | 95.06% | 4.95% | 95.04% | 259,491 (83% fewer) |
-| CUPED, 7/28/91-day means | — | 87.5% (83.1–90.2) | -0.0008 (6/6 windows within MC error) | 94.98% | 5.00% | 94.99% | 192,901 (88% fewer) |
-| Seasonal-naive forecast as covariate | 0.909 | 82.6% (68.4–86.6) | -0.0000 (6/6 windows within MC error) | 94.99% | 5.00% | 94.99% | 268,889 (83% fewer) |
-| CUPAC (LightGBM on pre-window features) | 0.931 | 86.7% (75.0–91.0) | +0.0018 (6/6 windows within MC error) | 95.12% | 4.89% | 95.14% | 204,981 (87% fewer) |
+| CUPED, 7/28/91-day means | — | 87.5% (83.1–90.2) | -0.0008 (6/6 windows within MC error) | 94.98% | 5.00% | 95.00% | 192,901 (88% fewer) |
+| Seasonal-naive forecast as covariate | 0.909 | 82.6% (68.4–86.6) | -0.0000 (6/6 windows within MC error) | 94.99% | 5.00% | 95.00% | 268,889 (83% fewer) |
+| CUPAC (LightGBM on pre-window features) | 0.931 | 86.7% (75.0–90.9) | +0.0018 (6/6 windows within MC error) | 95.08% | 4.89% | 95.06% | 205,076 (87% fewer) |
+| Forecast as covariate (M5 LightGBM forecaster) | 0.929 | 86.2% (82.2–90.8) | -0.0001 (5/6 windows within MC error) | 95.24% | 4.76% | 95.25% | 213,900 (86% fewer) |
+| Forecast as covariate (Chronos, zero-shot) | 0.936 | 87.7% (83.1–90.7) | +0.0013 (6/6 windows within MC error) | 95.01% | 4.99% | 95.01% | 189,646 (88% fewer) |
+| Forecast + prior-28-day mean (Lin) | — | 87.7% (82.0–91.0) | -0.0006 (5/6 windows within MC error) | 94.96% | 5.03% | 94.96% | 190,193 (88% fewer) |
 
 Gate G8 bands for 30,000 pooled runs: coverage 94.68–95.32%, FPR 4.68–5.32%. † = outside the band.
 <!-- END p5_headline -->
 
-Full table and limits: [docs/WRITEUP-bridge.md](docs/WRITEUP-bridge.md).
+Write-up: [docs/WRITEUP-bridge.md](docs/WRITEUP-bridge.md). Stratified assignment and the full Table 5 are in
+[docs/METHOD.md](docs/METHOD.md).
+
+## More results
+
+- **Who the ad changes.** Four uplift learners trained on 9.8 million Criteo users all beat
+  random targeting by a wide margin on 4.2 million test users, and none beats another: every
+  paired Qini difference has a 95% interval that includes zero. Treating the top 20% keeps about
+  95% of the incremental visits. [docs/UPLIFT.md](docs/UPLIFT.md)
+- **The winner's curse in 17,698 headline tests.** The best of several Upworthy headlines
+  measures about twice the lift that an independent half of its traffic shows. A preregistered
+  empirical-Bayes posterior mean cuts that prediction error by 38.0% (95% CI 36.9-38.9).
+  [docs/UPWORTHY.md](docs/UPWORTHY.md)
+- **Peeking.** Checking a test daily for four weeks with a fixed-horizon test takes the A/A
+  false-positive rate from 5% to 27%. Group-sequential tests hold it at 4.6-4.9%, and
+  always-valid methods at 1.1-1.4%. Replayed over the real checkpoints of 381 ASOS
+  comparisons, a five-look O'Brien-Fleming design agrees with the end-of-test result 95.0% of
+  the time; mSPRT stops sooner (median 8 days against 23.5) and agrees 83.2% of the time.
+  [docs/SEQUENTIAL.md](docs/SEQUENTIAL.md)
+- **A/A tests per second.** On 11.9 million users the fastest user-level backend runs about 27
+  A/A tests per second, and drawing the random assignment, not the test, is what limits it.
+  Re-randomising 1,000 hash buckets instead of users runs 157,237 per second, with a
+  false-positive rate of 0.0502 over 3,000,000 tests. [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
 
 ## Quick start
 
@@ -101,6 +153,8 @@ the whole path (spec, SQL scan, estimators, HTML) is timed in
 | Batched simulation: every per-arm sum for a batch of assignments from one matrix product | `liftcast.sim` | Backend equality (G12) |
 | WRMSSE, rolling-origin backtests, baselines, LightGBM, zero-shot Chronos, conformal intervals | `liftcast.fc` | Reproduces the M5 winner's published score (G2); logged evaluation (G6) |
 | Forecasts as experiment covariates | `liftcast.bridge` | Coverage and false-positive rate under injected effects (G8) |
+| Uplift learners (T, X, DR, R, S, transformed outcome) on LightGBM; Qini, AUUC and policy value with bucket-bootstrap intervals | `liftcast.hte` | Metrics equal scikit-uplift's (G9) |
+| Empirical-Bayes shrinkage of many tests' effects; binomial thinning for an independent replication | `liftcast.exp.eb` | Preregistered before the confirmatory data was read (G11) |
 
 ## Validation gates
 
@@ -112,13 +166,13 @@ the whole path (spec, SQL scan, estimators, HTML) is timed in
 | G3 | Estimators match statsmodels HC2 (1e-8) and a bootstrap (2%) | FAIL | outside tolerance: cuped se (largest relative difference 3.9e-03); everything else passes |
 | G4 | A/A false-positive rate inside the 99% band at n ≥ 100k; p-values uniform | FAIL | 10,000 runs: 63/64 cells in band (range 0.0442–0.0554); 100,000 runs: 15/16 cells in band (range 0.0481–0.0505); KS uniformity never rejected |
 | G5 | Simulated Welch power equals the analytic formula within Monte Carlo error | FAIL | 5/10 cells agree; misses are rare-event, small-arm cells |
-| G6 | Every look at the M5 evaluation window is logged | not run | no model has been scored on it |
+| G6 | Every look at the M5 evaluation window is logged | pass | 7 logged runs over 7 models; no model scored twice |
 | G7 | Sequential boundaries match published values; valid methods keep FPR ≤ 5.56% | pass | 10 boundaries within 5e-4 of Jennison & Turnbull; FPR 0.0105–0.0485 |
-| G8 | Bridge estimators: coverage and FPR inside the Monte Carlo band | pass | coverage 94.98–95.78%, FPR 4.21–5.00% over 30,000 runs |
-| G9 | Qini and AUUC match scikit-uplift | not run | uplift phase not completed |
-| G10 | Forecast interval coverage is measured, not assumed | not run |  |
-| G11 | Preregistration committed before the confirmatory data is read | not run | Upworthy phase not completed; the confirmatory file has never been downloaded |
-| G12 | Every backend returns the same p-values for the same assignments | not run |  |
+| G8 | Bridge estimators: coverage and FPR inside the Monte Carlo band | pass | coverage 94.96–95.78%, FPR 4.21–5.04% over 30,000 runs |
+| G9 | Qini and AUUC match scikit-uplift | pass | largest relative difference 0.0e+00 on 200,000 Criteo rows with a heavily tied score (tolerance 1e-6) |
+| G10 | Forecast interval coverage is measured, not assumed | pass | LGBM_blend (chosen on backtests), item-store level, split-conformal calibrated on BT1-4, measured on the evaluation window: nominal 50% → 49.8%, nominal 80% → 79.8%, nominal 95% → 95.0% |
+| G11 | Preregistration committed before the confirmatory data is read | pass | registered in commit 39cc6f6 (2026-12-15 04:53 UTC); confirmatory results recorded 05:00 UTC; the loader refuses the file until the commit is on origin/main |
+| G12 | Every backend returns the same p-values for the same assignments | pass | 6 backends vs NumPy on 11.9M users; largest relative difference 0.0e+00 |
 <!-- END gates -->
 
 Definitions, evaluation rules and the write-up of each failed gate are in
@@ -132,8 +186,10 @@ make data          # public datasets, to ~/data/liftcast (override with LIFTCAST
 make test
 make p1            # Criteo fidelity, A/A calibration, real-effect power, parity
 make p2            # M5 scorer parity and backtests (never reads the evaluation window)
-make m5-final MODEL=LGBM_nonrec   # scores the evaluation window once and logs it
+make m5-final MODEL=LGBM_blend    # scores the evaluation window once and logs it; one model per call
 make p3 p4 p5      # scorecards, sequential testing, forecast-as-covariate
+make p6 p8         # uplift learners (test split scored once each), Upworthy (preregistered)
+make p9            # backend benchmark, on an otherwise idle machine
 make report        # rebuilds results/results.csv, every table and every plot
 ```
 
@@ -151,6 +207,7 @@ publisher.
 | [M5 Forecasting - Accuracy](https://doi.org/10.1016/j.ijforecast.2021.11.013) (Makridakis et al., 2022) | Forecasting, experiment-unit panel | CC BY 4.0 (Zenodo copy) |
 | Hillstrom MineThatData e-mail challenge (2008) | Scorecard, heterogeneous effects | Public release, attribution |
 | [ASOS Digital Experiments Dataset](https://osf.io/64jsb/) (Liu et al., NeurIPS 2021) | Sequential-test replay | CC BY 4.0 |
+| [Upworthy Research Archive](https://upworthy.natematias.com/) (Matias et al., Scientific Data 2021) | Winner's curse, empirical Bayes | CC BY 4.0 |
 
 Model and dataset licences are listed in full in [NOTICE](NOTICE).
 
@@ -160,8 +217,11 @@ Model and dataset licences are listed in full in [NOTICE](NOTICE).
   shared inventory) need cluster or switchback designs, which are not implemented.
 - Results come from a handful of public datasets. Criteo's features are anonymised and its arms
   are not perfectly balanced on them; see METHOD.md section 3.
-- Uplift modelling at scale and the Upworthy empirical-Bayes study are not finished; their
-  gates are marked "not run" above.
+- Three gates fail (G3, G4, G5). Each failure is measured, explained and left visible in
+  [docs/METHOD.md](docs/METHOD.md) rather than tuned away.
+- Not built: hierarchical reconciliation and neural or other foundation forecasters, a causal
+  forest, and a bandit-versus-A/B simulation. The LightGBM Tweedie power was fixed at 1.1, not
+  searched.
 
 ## Contributing
 

@@ -4,17 +4,63 @@ from __future__ import annotations
 
 import csv
 import json
+import subprocess
 
 import pandas as pd
 
-from liftcast.data.paths import RESULTS
+from liftcast.data.paths import REPO, RESULTS
 
 NOT_RUN = "not run"
+PREREGISTRATION = "docs/PREREGISTRATION.md"
 
 
 def _json(name: str):
     path = RESULTS / "tables" / name
     return json.loads(path.read_text()) if path.exists() else None
+
+
+def _g10(results: pd.DataFrame) -> tuple[str, str, str, str]:
+    """Measured interval coverage of the model selected on the backtests."""
+    what = "Forecast interval coverage is measured, not assumed"
+    p2 = results[results.phase == "P2"]
+    cover = p2[p2.metric.str.startswith("coverage_") & p2.window.eq("eval")]
+    if cover.empty:
+        return ("G10", what, NOT_RUN, "no model has been scored on the evaluation window")
+    means = p2[(p2.metric == "wrmsse") & p2.window.eq("mean_BT1-4")].set_index("estimator_or_model").value
+    chosen = means.idxmin()  # the selection rule: lowest mean WRMSSE over BT1-BT4
+    mine = cover[cover.estimator_or_model == chosen].sort_values("metric")
+    if mine.empty:
+        return (
+            "G10",
+            what,
+            NOT_RUN,
+            f"{chosen}, the model chosen on backtests, is not scored on the evaluation window",
+        )
+    levels = ", ".join(
+        f"nominal {m.split('_')[1]}% → {100 * v:.1f}%" for m, v in zip(mine.metric, mine.value, strict=True)
+    )
+    return ("G10", what, "pass", f"{chosen} (chosen on backtests), item-store level, split-conformal calibrated "
+            f"on BT1-4, measured on the evaluation window: {levels}")  # fmt: skip
+
+
+def _g11(results: pd.DataFrame) -> tuple[str, str, str, str]:
+    """The preregistration commit predates every confirmatory result."""
+    what = "Preregistration committed before the confirmatory data is read"
+    log = subprocess.run(["git", "log", "--format=%h %cI", "--", PREREGISTRATION],
+                         cwd=REPO, capture_output=True, text=True)  # fmt: skip
+    commits = log.stdout.split("\n")[:-1] if log.returncode == 0 else []
+    conf = results[(results.phase == "P8") & results.subset.eq("confirmatory")]
+    if conf.empty:
+        return ("G11", what, NOT_RUN, "confirmatory analysis not run")
+    if not commits:
+        return ("G11", what, "FAIL", f"confirmatory results exist but no commit contains {PREREGISTRATION}")
+    sha, when = commits[-1].split()
+    registered = pd.Timestamp(when)
+    first = pd.to_datetime(conf.timestamp).min()
+    ok = bool(first > registered)
+    return ("G11", what, "pass" if ok else "FAIL",
+            f"registered in commit {sha} ({registered.tz_convert('UTC'):%Y-%m-%d %H:%M} UTC); confirmatory results "
+            f"recorded {first.tz_convert('UTC'):%H:%M} UTC; the loader refuses the file until the commit is on origin/main")  # fmt: skip
 
 
 def build(results: pd.DataFrame) -> None:
@@ -101,19 +147,16 @@ def build(results: pd.DataFrame) -> None:
         if "estimator_or_model" in results
         else pd.DataFrame()
     )
-    rows.append(("G9", "Qini and AUUC match scikit-uplift", NOT_RUN if g9.empty else "pass", "uplift phase not completed"
-                 if g9.empty else f"max relative difference {g9.value.max():.1e}"))  # fmt: skip
-
-    cover = results[(results.phase == "P2") & results.metric.str.startswith("coverage_")]
-    if cover.empty:
-        rows.append(("G10", "Forecast interval coverage is measured, not assumed", NOT_RUN, ""))
+    if g9.empty:
+        rows.append(("G9", "Qini and AUUC match scikit-uplift", NOT_RUN, "uplift phase not completed"))
     else:
-        text = "; ".join(f"{r.estimator_or_model} nominal {r.metric.split('_')[1]}%: measured {100 * r.value:.1f}%"
-                         for r in cover.itertuples())  # fmt: skip
-        rows.append(("G10", "Forecast interval coverage is measured, not assumed", "pass", text))
+        ok = bool((g9.value <= 1e-6).all())
+        rows.append(("G9", "Qini and AUUC match scikit-uplift", "pass" if ok else "FAIL",
+                     f"largest relative difference {g9.value.max():.1e} on {int(g9.n.iloc[0]):,} Criteo rows "
+                     "with a heavily tied score (tolerance 1e-6)"))  # fmt: skip
 
-    rows.append(("G11", "Preregistration committed before the confirmatory data is read", NOT_RUN,
-                 "Upworthy phase not completed; the confirmatory file has never been downloaded"))  # fmt: skip
+    rows.append(_g10(results))
+    rows.append(_g11(results))
 
     g12 = results[results.estimator_or_model == "g12_backend_equality"]
     if g12.empty:

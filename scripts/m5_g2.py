@@ -91,7 +91,7 @@ def main() -> None:
     record("p2_g2", rows)
 
     lines = [
-        "# Gate G2: WRMSSE parity with the published M5 result",
+        "**Gate G2: WRMSSE parity with the published M5 result.**",
         "",
         f"Result: **{'PASS' if passed else 'FAIL'}** (both scores must be {PUBLISHED:.3f} +/- {TOLERANCE}).",
         "",

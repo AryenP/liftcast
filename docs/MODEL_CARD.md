@@ -1,19 +1,22 @@
-# Model card: LightGBM demand forecaster (`LGBM_nonrec`)
+# Model card: LightGBM demand forecaster (`LGBM_blend`)
 
 ## What it is
 
-A single gradient-boosted tree model (LightGBM, Tweedie objective) that forecasts daily unit
-sales for each of 30,490 item-store series 1 to 28 days ahead. Forecasts for the 12,350
-aggregate series (store, department, category, state, total and their crossings) are sums of
-the item-store forecasts.
+The equal-weight average of two gradient-boosted tree models (LightGBM, Tweedie objective with
+variance power 1.1) that forecast daily unit sales for each of 30,490 item-store series 1 to 28
+days ahead. Forecasts for the 12,350 aggregate series (store, department, category, state,
+total and their crossings) are sums of the item-store forecasts. The blend was chosen over each
+component, exponential smoothing, a zero-shot foundation model and two naive baselines on the
+mean WRMSSE of four backtests.
 
-| | |
-|---|---|
-| Inputs | Sales lags of 28 to 56 days and rolling means ending 28 days back; price and price changes; calendar (weekday, month, events, SNAP days); item, department, category, store and state identifiers; item age |
-| Strategy | Non-recursive: every feature is known at the forecast origin, so one model predicts all 28 days without feeding forecasts back in |
-| Training rows | The most recent 365 days before the origin, from each item's first sale |
-| Training | 300 rounds, learning rate 0.1, 127 leaves, fixed in advance (no early stopping, so no validation data is consumed) |
-| Code | `liftcast/fc/lgbm.py`; configuration `LGBM_NONRECURSIVE` in `liftcast/fc/registry.py` |
+| | Non-recursive component (`LGBM_nonrec`) | Recursive component (`LGBM_rec`) |
+|---|---|---|
+| Sales features | Lags of 28, 35, 42, 49 and 56 days; rolling means over 7 to 182 days ending 28 days back | Lags of 1-7, 14, 21 and 28 days; rolling means over 7 to 182 days ending the day before |
+| Strategy | Every feature is known at the forecast origin, so one model predicts all 28 days at once | Predicts one day, feeds that forecast back as the next day's lag-1, and repeats 28 times |
+| Other features (both) | Price and price changes; calendar (weekday, month, events, SNAP days); item, department, category, store and state identifiers; days since the item's first sale | |
+| Training rows (both) | The 365 days before the origin, dropping days before each item's first sale (pre-launch zeros are not demand) | |
+| Training (both) | 300 rounds, learning rate 0.1, 127 leaves, at least 200 rows per leaf, fixed in advance with no early stopping | |
+| Code | `liftcast/fc/lgbm.py`; configurations in `liftcast/fc/registry.py` | |
 
 ## Intended use
 
@@ -37,26 +40,91 @@ three US states). Demand is intermittent: most item-store days have zero sales.
 - Model and feature choices were made on four rolling 28-day backtests (`d_1830` to `d_1941`).
 - The evaluation window (`d_1942` to `d_1969`) was scored through `scripts/m5_final.py`, which
   retrains on all history and appends a line to `results/m5_final_log.csv` on every run.
+- The choice of the blend was committed (`d1539f3`) before the evaluation window was scored.
+  Each model was then scored there once. The blend scored 0.667 and its non-recursive component
+  alone 0.603. This card still describes the blend, because switching to the component would be
+  a choice made on the evaluation window.
 
 <!-- BEGIN m5_table3 -->
+**Table 3. M5 accuracy, WRMSSE (lower is better).** Backtests BT1-BT4 are d_1830-1941 in four
+28-day blocks (BT4 is the official validation window), and every choice was made on their
+mean. Eval is d_1942-1969, scored once per model through `scripts/m5_final.py`
+(`results/m5_final_log.csv`). **Bold** is the model chosen on the backtests.
+
+| Model | What it is | Mean BT1-4 | BT4 | Eval | Wall time | Peak RAM |
+|---|---|---:|---:|---:|---|---:|
+| Naive | last day's sales, repeated | 1.5869 | 1.4639 | 1.7520 | 0 s (4 backtests), 0 s (final fit) | 4.5 GiB |
+| SeasonalNaive | same weekday last week | 0.9256 | 0.8697 | 0.8470 | 0 s (4 backtests), 0 s (final fit) | 4.4 GiB |
+| ES_bu | exponential smoothing (AutoETS) per item-store, summed up the hierarchy | 0.7865 | 0.7741 | 0.6772 | 377 s (4 backtests), 34 s (final fit) | 3.7 GiB |
+| Chronos_bolt_small_median | zero-shot foundation model, median forecast | 2.0465 | 2.0950 | n/a | 84 s (4 backtests) | 2.0 GiB |
+| Chronos_bolt_small | zero-shot foundation model, mean of its deciles | 1.2011 | 1.2338 | 1.0400 | 81 s (4 backtests), 23 s (final fit) | 3.7 GiB |
+| LGBM_nonrec | LightGBM, Tweedie loss, lags of 28-56 days, all 28 days at once | 0.6411 | 0.6330 | 0.6030 | 1235 s (4 backtests), 127 s (final fit) | 9.2 GiB |
+| LGBM_rec | LightGBM, Tweedie loss, lags of 1-28 days, one day at a time | 0.7272 | 0.5223 | 0.8775 | 895 s (4 backtests), 173 s (final fit) | 9.8 GiB |
+| **LGBM_blend** | average of the two LightGBM forecasts | 0.6067 | 0.5342 | 0.6674 | 3 s (4 backtests), 0 s (final fit) | 4.9 GiB |
+| M5 winner (YJ_STU) | published score, reproduced by gate G2; not our model | n/a | n/a | 0.520 | n/a | n/a |
+
+Peak RAM is the peak resident set size of the scoring process (it includes the data and
+the WRMSSE scorer; statsforecast worker processes are not counted). Wall time is the
+model call only, on a shared machine.
 <!-- END m5_table3 -->
 
 <!-- BEGIN m5_per_level -->
+**Per-level WRMSSE, evaluation window d_1942-1969.**
+
+| Level | ES_bu | Chronos_bolt_small | LGBM_nonrec | LGBM_rec | LGBM_blend | M5 winner (published) |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 total | 0.4332 | 1.0590 | 0.3298 | 0.8787 | 0.4983 | 0.1989 |
+| 2 state | 0.5162 | 1.0314 | 0.4046 | 0.8490 | 0.5298 | 0.3097 |
+| 3 store | 0.5805 | 1.0365 | 0.4807 | 0.8319 | 0.5544 | 0.3997 |
+| 4 category | 0.4879 | 1.0856 | 0.3748 | 0.8478 | 0.5095 | 0.2766 |
+| 5 department | 0.5764 | 1.1357 | 0.4740 | 0.8512 | 0.5584 | 0.3651 |
+| 6 state x cat | 0.5842 | 1.0513 | 0.4717 | 0.8392 | 0.5715 | 0.3896 |
+| 7 state x dept | 0.6665 | 1.0877 | 0.5614 | 0.8481 | 0.6251 | 0.4741 |
+| 8 store x cat | 0.6450 | 1.0247 | 0.5511 | 0.8209 | 0.6039 | 0.4799 |
+| 9 store x dept | 0.7309 | 1.0445 | 0.6429 | 0.8405 | 0.6741 | 0.5728 |
+| 10 item | 1.0153 | 1.0463 | 1.0433 | 1.0361 | 1.0163 | 0.9656 |
+| 11 item x state | 0.9727 | 0.9719 | 0.9823 | 0.9753 | 0.9633 | 0.9289 |
+| 12 item x store | 0.9175 | 0.9060 | 0.9195 | 0.9117 | 0.9046 | 0.8842 |
+
+**Per-level WRMSSE, BT4 d_1914-1941.**
+
+| Level | ES_bu | Chronos_bolt_small | LGBM_nonrec | LGBM_rec | LGBM_blend |
+|---|---:|---:|---:|---:|---:|
+| 1 total | 0.6987 | 1.4405 | 0.4885 | 0.2831 | 0.3043 |
+| 2 state | 0.7073 | 1.3548 | 0.5025 | 0.3452 | 0.3537 |
+| 3 store | 0.7418 | 1.3255 | 0.5737 | 0.4365 | 0.4619 |
+| 4 category | 0.7207 | 1.4211 | 0.5152 | 0.3281 | 0.3583 |
+| 5 department | 0.7950 | 1.4466 | 0.5499 | 0.4275 | 0.4254 |
+| 6 state x cat | 0.7326 | 1.3259 | 0.5463 | 0.4020 | 0.4192 |
+| 7 state x dept | 0.7897 | 1.3301 | 0.5804 | 0.4951 | 0.4894 |
+| 8 store x cat | 0.7589 | 1.2559 | 0.6252 | 0.4975 | 0.5281 |
+| 9 store x dept | 0.8105 | 1.2308 | 0.6764 | 0.5900 | 0.6032 |
+| 10 item | 0.8405 | 0.9358 | 0.8475 | 0.8124 | 0.8152 |
+| 11 item x state | 0.8465 | 0.8852 | 0.8471 | 0.8235 | 0.8248 |
+| 12 item x store | 0.8475 | 0.8539 | 0.8431 | 0.8267 | 0.8266 |
 <!-- END m5_per_level -->
 
 Prediction intervals are split-conformal: residual quantiles from the backtests, binned by the
-size of the point forecast. Their coverage is measured on the evaluation window, not assumed
-(gate G10 in [METHOD.md](METHOD.md)).
+size of the point forecast. Their coverage is measured on the evaluation window, not assumed: at
+item-store level, 49.8%, 79.8% and 95.0% of daily sales fell inside the nominal 50%, 80% and 95%
+intervals (gate G10 in [METHOD.md](METHOD.md)).
 
 ## Known failure modes
 
-- **New items.** Lag features are missing until an item has 28 days of history. The model then
-  leans on price, category and store, and the forecast is close to a category average.
+- **Recursive feedback.** The recursive component feeds its own forecasts back as lags. Its total
+  differs from the non-recursive component's by 5% or less on the first day and runs 7-14%
+  higher on days 2-28, in every backtest and on the evaluation window. On the evaluation window
+  that took the component to 0.878 WRMSSE and the blend to 0.667. The cause is not established.
+  One candidate: a fed-back forecast is never exactly zero, so the zero-sale features of
+  intermittent items drift towards an item that sells every day. See
+  [WRITEUP-m5.md](WRITEUP-m5.md).
+- **New items.** Lag features need up to 56 days of sales history and are missing before that.
+  Forecasts for new items were not evaluated separately.
 - **Intermittent demand.** For items that sell a few units a month, a point forecast is a
   fraction of a unit per day. It is useful summed over a store or a month and of little use for
   one item on one day.
-- **Holidays and events.** Each named event occurs about once a year, so it appears only a handful of times in the history. Effects
-  of rare events are learned from very few examples.
+- **Holidays and events.** Each named event occurs about once a year, so it appears only a
+  handful of times in the history, and its effect is learned from very few examples.
 - **Distribution shift.** The model has seen 2011 to 2016 only. A change in assortment, pricing
   policy or store traffic that is not in the features will not be anticipated. Backtest scores
   vary by window (see the table), which is the best available indication of how much.

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -12,6 +14,7 @@ import pandas as pd
 from liftcast.data.paths import RESULTS
 from liftcast.report.p1 import ACCENT, GRID, INK, style
 
+EXTRA_RHO_LABELS = {"pre_mean_7": "Prior 7-day mean", "pre_mean_91": "Prior 91-day mean"}
 LABELS = {
     "diff_in_means": "Difference in means",
     "cuped_pre_mean_28": "CUPED, prior-28-day mean",
@@ -27,6 +30,17 @@ RHO_KEY = {
     "cupac_direct_lgbm": "direct_lgbm", "forecast_p2_lgbm": "forecast_p2",
     "forecast_chronos_zero_shot": "forecast_chronos",
 }  # fmt: skip
+
+
+M5_DAY_1 = date(2011, 1, 29)  # d_1 in the M5 calendar
+
+
+def _window_dates(window: str) -> str:
+    """``d_1746-1773`` -> ``Nov 9-Dec 6, 2015`` (calendar dates of an M5 day range)."""
+    first_d, last_d = (int(x) for x in window.removeprefix("d_").split("-"))
+    first, last = M5_DAY_1 + timedelta(days=first_d - 1), M5_DAY_1 + timedelta(days=last_d - 1)
+    start = f"{first:%b} {first.day}" + (f", {first.year}" if first.year != last.year else "")
+    return f"{start}-{last:%b} {last.day}, {last.year}"
 
 
 def _band(rate: float, runs: int) -> tuple[float, float]:
@@ -110,10 +124,26 @@ def build(results: pd.DataFrame) -> None:
         ):
             cells = [f"{100 * seg[(seg.estimator_or_model == cov) & (seg.metric == f'rho2|demand={g}')].value.mean():.1f}%"
                      for g in ("steady", "mixed", "intermittent")]  # fmt: skip
-            lines.append(f"| {LABELS.get(rho_name.get(cov, ''), cov)} | " + " | ".join(cells) + " |")
+            label = LABELS.get(rho_name.get(cov, ""), EXTRA_RHO_LABELS.get(cov, cov))
+            lines.append(f"| {label} | " + " | ".join(cells) + " |")
         lines += ["", "Units are split into thirds by the share of zero-sale days in the 91 days before each window; "
                   "ρ² is the variance reduction a single covariate can deliver inside that third (mean of 6 windows)."]  # fmt: skip
         (RESULTS / "tables" / "p5_intermittency.md").write_text("\n".join(lines) + "\n")
+    vr = per_window[per_window.metric == "variance_reduction|complete"]
+    if not vr.empty:
+        windows = sorted(vr.window.unique())
+        lines = [
+            "**Variance reduction by window, complete randomisation.**",
+            "",
+            "| Covariate | " + " | ".join(f"{_window_dates(w)} ({w})" for w in windows) + " |",
+            "|---|" + "---:|" * len(windows),
+        ]
+        for est, label in LABELS.items():
+            if est == "diff_in_means" or est not in set(vr.estimator_or_model):
+                continue
+            row = vr[vr.estimator_or_model == est].set_index("window").value
+            lines.append(f"| {label} | " + " | ".join(f"{100 * row[w]:.1f}%" for w in windows) + " |")
+        (RESULTS / "tables" / "p5_by_window.md").write_text("\n".join(lines) + "\n")
     cut = next(i for i, line in enumerate(out) if line.startswith("**Stratified"))
     (RESULTS / "tables" / "p5_headline.md").write_text("\n".join(out[:cut]).rstrip() + "\n")
     pd.DataFrame(g8_rows).to_json(RESULTS / "tables" / "p5_g8.json", orient="records", indent=2)

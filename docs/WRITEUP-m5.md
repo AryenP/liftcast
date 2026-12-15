@@ -1,0 +1,134 @@
+# M5: the model I picked scored 0.667, and its better half scored 0.603
+
+My selected forecaster scored a WRMSSE of 0.667 on the M5 evaluation window. That beats
+exponential smoothing (0.677) by a hair and is nowhere near the competition winner's 0.520. One
+of its two halves, scored on its own, got 0.603.
+
+## The setup
+
+M5 is 30,490 Walmart item-store series, summed into 42,840 series over 12 levels and scored by
+WRMSSE. Before trusting any score I checked my scorer against the reference one on the winning
+submission. Both give 0.520438.
+
+The rule was fixed before I had any numbers: four 28-day backtests ending at d_1941, and the
+lowest mean WRMSSE wins. Then score the evaluation window once per model, through one script
+that logs every run. The choice went into a commit (`d1539f3`) with its backtest scores
+before any of my models was scored on d_1942-1969. The log has seven lines, one per model.
+
+<!-- BEGIN m5_table3 -->
+**Table 3. M5 accuracy, WRMSSE (lower is better).** Backtests BT1-BT4 are d_1830-1941 in four
+28-day blocks (BT4 is the official validation window), and every choice was made on their
+mean. Eval is d_1942-1969, scored once per model through `scripts/m5_final.py`
+(`results/m5_final_log.csv`). **Bold** is the model chosen on the backtests.
+
+| Model | What it is | Mean BT1-4 | BT4 | Eval | Wall time | Peak RAM |
+|---|---|---:|---:|---:|---|---:|
+| Naive | last day's sales, repeated | 1.5869 | 1.4639 | 1.7520 | 0 s (4 backtests), 0 s (final fit) | 4.5 GiB |
+| SeasonalNaive | same weekday last week | 0.9256 | 0.8697 | 0.8470 | 0 s (4 backtests), 0 s (final fit) | 4.4 GiB |
+| ES_bu | exponential smoothing (AutoETS) per item-store, summed up the hierarchy | 0.7865 | 0.7741 | 0.6772 | 377 s (4 backtests), 34 s (final fit) | 3.7 GiB |
+| Chronos_bolt_small_median | zero-shot foundation model, median forecast | 2.0465 | 2.0950 | n/a | 84 s (4 backtests) | 2.0 GiB |
+| Chronos_bolt_small | zero-shot foundation model, mean of its deciles | 1.2011 | 1.2338 | 1.0400 | 81 s (4 backtests), 23 s (final fit) | 3.7 GiB |
+| LGBM_nonrec | LightGBM, Tweedie loss, lags of 28-56 days, all 28 days at once | 0.6411 | 0.6330 | 0.6030 | 1235 s (4 backtests), 127 s (final fit) | 9.2 GiB |
+| LGBM_rec | LightGBM, Tweedie loss, lags of 1-28 days, one day at a time | 0.7272 | 0.5223 | 0.8775 | 895 s (4 backtests), 173 s (final fit) | 9.8 GiB |
+| **LGBM_blend** | average of the two LightGBM forecasts | 0.6067 | 0.5342 | 0.6674 | 3 s (4 backtests), 0 s (final fit) | 4.9 GiB |
+| M5 winner (YJ_STU) | published score, reproduced by gate G2; not our model | n/a | n/a | 0.520 | n/a | n/a |
+
+Peak RAM is the peak resident set size of the scoring process (it includes the data and
+the WRMSSE scorer; statsforecast worker processes are not counted). Wall time is the
+model call only, on a shared machine.
+<!-- END m5_table3 -->
+
+The blend of the two LightGBM models won the backtests at 0.607. On BT4 alone, which is the
+official validation window, the best thing I ran was the recursive model at 0.522. If I'd picked
+on that one window, I'd have shipped it.
+
+## What the evaluation window said
+
+The recursive model fell apart. It scored 0.878, worse than "same weekday last week", and it
+dragged the blend down to 0.667. The non-recursive model alone scored 0.603.
+
+I'm reporting 0.667 as my number. Picking 0.603 now would mean choosing a model on the
+evaluation window, which is the one thing this setup exists to prevent.
+
+## Why the recursive model broke
+
+The per-level scores show where. At the three item levels every model in the table lands
+between 0.90 and 1.05, and the winner is only a few hundredths better. Most of the gap is at the
+aggregate levels. At the total level the non-recursive model scores 0.330 and the recursive one
+0.879. Its errors don't cancel when you add series up, because they point the same way.
+
+![WRMSSE by level](../results/plots/m5_per_level_wrmsse.png)
+
+<!-- BEGIN m5_recursive_gap -->
+**Recursive over non-recursive LightGBM, ratio of total forecasts.** Day 1 is forecast from real sales only; from day 2 the recursive model reads its own forecasts.
+
+| Window | Day 1 | Days 2-28 |
+|---|---:|---:|
+| BT1 | 1.028 | 1.128 |
+| BT2 | 0.998 | 1.143 |
+| BT3 | 1.016 | 1.117 |
+| BT4 | 1.000 | 1.073 |
+| eval | 1.050 | 1.118 |
+<!-- END m5_recursive_gap -->
+
+On day 1 both models forecast from real sales, and their totals differ by 5% or less in every
+window. From day 2 the recursive model reads its own forecasts as if they were sales, and it
+runs 7-14% higher for the rest of the horizon. The gap opens the day the feedback starts.
+
+<!-- BEGIN m5_volume -->
+**Forecast volume relative to actual sales** (total forecast over all item-stores and 28 days, divided by total actual sales; 1.000 is unbiased in total).
+
+| Model | BT1 | BT2 | BT3 | BT4 |
+|---|---:|---:|---:|---:|
+| Naive | 1.211 | 1.212 | 1.097 | 1.132 |
+| SeasonalNaive | 0.906 | 0.940 | 0.971 | 0.926 |
+| ES_bu | 0.937 | 0.972 | 1.012 | 0.954 |
+| Chronos_bolt_small_median | 0.634 | 0.649 | 0.673 | 0.653 |
+| Chronos_bolt_small | 0.821 | 0.839 | 0.864 | 0.837 |
+| LGBM_nonrec | 0.933 | 0.967 | 0.996 | 0.944 |
+| LGBM_rec | 1.049 | 1.101 | 1.110 | 1.010 |
+| LGBM_blend | 0.991 | 1.034 | 1.053 | 0.977 |
+<!-- END m5_volume -->
+
+On the backtests that bias was almost useful. The non-recursive model under-forecasts in all
+four windows, by 0.4% to 6.7%, and the recursive one over-forecasts in all four. Average them
+and the errors partly cancel. That's my reading of why the blend won the backtests. On the evaluation window the
+non-recursive model already scored 0.330 at the total level, and the recursive model's extra 12%
+pushed the blend to 0.498 there.
+
+My guess at the cause: a fed-back forecast is a mean, so it's never exactly zero. For an item
+that sells on a third of days, the lag features and the "days with a sale in the last 28" feature
+start describing an item that sells every day. I haven't tested that. A fix would have to be
+judged on the backtests, and any new evaluation score would be a second look at the window,
+logged and flagged as one.
+
+I also don't have a selection rule I'd have written in advance that avoids this. Taking the worst
+backtest instead of the mean still picks the blend: 0.653 against 0.741 for the non-recursive
+model.
+
+## The foundation model
+
+Zero-shot Chronos-Bolt (small) scored 1.040, worse than seasonal naive. Its default point
+forecast is the median, and the median of an item that sells a few times a month is about zero.
+That version's total came in 33-37% below actual sales on every backtest. Taking the mean of its
+nine deciles instead brought it to 14-18% below and cut the backtest WRMSSE from 2.05 to 1.20.
+That's still a model that has never seen these series losing to last week's sales.
+
+## Intervals
+
+Split-conformal intervals, calibrated on the four backtests, covered 49.8%, 79.8% and 95.0% of
+evaluation-window sales at nominal 50%, 80% and 95%. That's at the item-store level, which is
+where an interval decides how much to stock.
+
+## The caveat
+
+The M5 results and the winning code have been public since 2020, and I built this knowing them.
+A score here says how this implementation does on a known window. It says nothing about where it
+would have ranked.
+
+> **If you only read this**
+> - Chosen on four backtests and scored once: WRMSSE 0.667 on the M5 evaluation window (winner 0.520, exponential smoothing 0.677).
+> - The blend's recursive half scored 0.878 and its non-recursive half 0.603. The reported number stays 0.667, because picking 0.603 now would be choosing on the evaluation window.
+> - The recursive model agrees with the other on day 1 and runs 7-14% high once it reads its own forecasts.
+> - My WRMSSE matches the reference scorer on the winning submission, 0.520438 both.
+> - Conformal intervals covered 49.8%, 79.8% and 95.0% at nominal 50/80/95, item-store level.

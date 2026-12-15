@@ -12,7 +12,7 @@ import re
 import pandas as pd
 
 from liftcast.data.paths import REPO, RESULTS
-from liftcast.report import gates, p1, p4, p5
+from liftcast.report import gates, p1, p4, p5, p9
 from liftcast.report.record import load_results
 
 MARKER = re.compile(r"(<!-- BEGIN (\S+) -->\n).*?(<!-- END \2 -->)", re.DOTALL)
@@ -39,7 +39,7 @@ def main() -> None:
     (RESULTS / "plots").mkdir(parents=True, exist_ok=True)
     results.to_csv(RESULTS / "results.csv", index=False)
     print(f"results.csv: {len(results)} rows from {results['phase'].nunique()} phases")
-    for builder in (p1.build, p4.build, p5.build, gates.build):
+    for builder in (p1.build, p4.build, p5.build, p9.build, gates.build):
         builder(results)
     for doc in ("README.md", *sorted(str(p.relative_to(REPO)) for p in (REPO / "docs").glob("*.md"))):
         inject(doc)

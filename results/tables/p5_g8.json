@@ -34,8 +34,32 @@
   {
     "design":"complete",
     "estimator":"cupac_direct_lgbm",
-    "coverage":0.9512,
+    "coverage":0.9507666667,
     "fpr":0.0489333333,
+    "runs":30000,
+    "pass":true
+  },
+  {
+    "design":"complete",
+    "estimator":"forecast_p2_lgbm",
+    "coverage":0.9523666667,
+    "fpr":0.0476,
+    "runs":30000,
+    "pass":true
+  },
+  {
+    "design":"complete",
+    "estimator":"forecast_chronos_zero_shot",
+    "coverage":0.9500666667,
+    "fpr":0.0499333333,
+    "runs":30000,
+    "pass":true
+  },
+  {
+    "design":"complete",
+    "estimator":"forecast_p2_plus_pre_mean_lin",
+    "coverage":0.9496333333,
+    "fpr":0.0503,
     "runs":30000,
     "pass":true
   },
@@ -74,8 +98,32 @@
   {
     "design":"stratified",
     "estimator":"cupac_direct_lgbm",
-    "coverage":0.9517333333,
-    "fpr":0.0483,
+    "coverage":0.9516333333,
+    "fpr":0.0484,
+    "runs":30000,
+    "pass":true
+  },
+  {
+    "design":"stratified",
+    "estimator":"forecast_p2_lgbm",
+    "coverage":0.9507,
+    "fpr":0.0493,
+    "runs":30000,
+    "pass":true
+  },
+  {
+    "design":"stratified",
+    "estimator":"forecast_chronos_zero_shot",
+    "coverage":0.9514666667,
+    "fpr":0.0486,
+    "runs":30000,
+    "pass":true
+  },
+  {
+    "design":"stratified",
+    "estimator":"forecast_p2_plus_pre_mean_lin",
+    "coverage":0.9497333333,
+    "fpr":0.0504,
     "runs":30000,
     "pass":true
   }
