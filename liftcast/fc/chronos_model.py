@@ -1,4 +1,4 @@
-"""Chronos-Bolt zero-shot forecasts of the bottom level (no training on M5).
+"""Chronos-Bolt zero-shot forecasts of the bottom level (not trained or fine-tuned on M5 here).
 
 The pretrained model sees each series' recent history only (no prices, calendar or hierarchy)
 and returns quantile forecasts. Days before a series' first sale are passed as missing.

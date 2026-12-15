@@ -111,9 +111,13 @@ def build(results: pd.DataFrame) -> None:
             entries = list(csv.DictReader(handle))
         per_model = pd.Series([e["model"] for e in entries]).value_counts()
         repeat = per_model[per_model > 1]
+        # A family is the model name before its first underscore (LGBM_nonrec, LGBM_rec -> LGBM).
+        per_family = pd.Series([e["model"].split("_")[0] for e in entries]).value_counts()
+        multi = ", ".join(f"{fam} {n} times" for fam, n in per_family[per_family > 1].items())
         rows.append(("G6", "Every look at the M5 evaluation window is logged", "pass",
                      f"{len(entries)} logged runs over {len(per_model)} models"
-                     + ("; no model scored twice" if repeat.empty else f"; scored more than once: {dict(repeat)}")))  # fmt: skip
+                     + ("; no model scored twice" if repeat.empty else f"; scored more than once: {dict(repeat)}")
+                     + (f"; families scored more than once: {multi} (one run per configuration)" if multi else "")))  # fmt: skip
     else:
         rows.append(
             (

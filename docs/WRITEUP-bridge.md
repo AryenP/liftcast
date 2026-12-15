@@ -22,7 +22,8 @@ against that known answer.
 The covariates, all built from days before the window:
 
 - the prior 28-day mean (standard CUPED), and a regression on 7, 28 and 91-day means;
-- seasonal naive (the last 7 days repeated) and CUPAC, a LightGBM fit to the window total;
+- seasonal naive, the last 7 days repeated;
+- CUPAC, a LightGBM fit to the window total;
 - my M5 LightGBM forecast and zero-shot Chronos-Bolt, which sees 512 days of sales and nothing
   else, each summed over the window.
 
@@ -49,9 +50,13 @@ Gate G8 bands for 30,000 pooled runs: coverage 94.68–95.32%, FPR 4.68–5.32%.
 ## What it showed
 
 The prior 28-day mean removes 83.1% of the variance, the LightGBM forecast 86.2% and Chronos
-87.7%. Pooled coverage stays between 94.96% and 95.24% and the false-positive rate between 4.76%
-and 5.03%, inside the Monte Carlo band. To detect a 1% lift with 80% power you'd need 259,491
-units with the prior 28-day mean and 189,646 with the Chronos forecast, 27% fewer.
+87.7%. Under complete randomisation, pooled coverage stays between 94.96% and 95.24% and the
+false-positive rate between 4.76% and 5.03%, inside the Monte Carlo band. The bias's 95% Monte
+Carlo interval covers zero in 46 of 48 estimator-window cells, about what chance gives. Under
+stratified assignment the plain difference in means is conservative (4.21% false positives)
+because it ignores the strata, and every adjusted estimator stays inside the band. To detect a
+1% lift with 80% power you'd need 259,491 units with the prior 28-day mean and 189,646 with the
+Chronos forecast, 27% fewer.
 
 One check came free. Seasonal naive summed over 28 days is four times last week's sales, so its
 correlation with the outcome should match the 7-day mean's. It does, to 14 decimal places in

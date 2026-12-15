@@ -1,8 +1,9 @@
 # Benchmarks: A/A tests per second on 11.9 million users
 
 On this Mac, drawing the random assignment limits user-level A/A simulation more than the test
-does. The fastest backend computes the per-arm sums 59 times faster than pandas. End to end it
-is 8 times faster, because flipping 11.9 million coins takes 32 ms however the sums are done.
+does. The fastest backend computes the per-arm sums 59 times faster than pandas. Add the
+separately timed 32 ms it takes to flip 11.9 million coins and the end-to-end gain, computed
+from the two timings, falls to 8 times.
 
 ## The task
 
@@ -13,13 +14,15 @@ differ only in how they turn an assignment into per-arm sums
 
 Each timing runs in a fresh process with a warm-up discarded, three times; the table gives the
 median and, in brackets, the min-max. Machine: MacBook Pro, Apple M2 Pro (8 performance and 4
-efficiency cores), 32 GB, on mains power, with no other heavy job running. macOS recorded no
-thermal or performance warning before or after the runs. Reproduce with `make p9`.
+efficiency cores), 32 GB, on mains power, with none of this project's other jobs running.
+macOS recorded no thermal or performance warning before or after the runs. The "including
+drawing" column is computed, not timed: it adds the measured cost of drawing an assignment to
+the measured cost of the sums. Reproduce with `make p9`.
 
 <!-- BEGIN p9_bench -->
 **A/A throughput on 11,882,655 treated Criteo users** (Welch on visit and conversion, 50/50 split). Median of 3 runs, each in a fresh process with a warm-up discarded; brackets give the min-max.
 
-| Backend | How the per-arm sums are computed | Tests per second, sums only | Tests per second, including drawing the assignment | 10,000 tests take | vs pandas | Peak RAM |
+| Backend | How the per-arm sums are computed | Tests per second, sums only | Tests per second, including drawing the assignment (computed) | 10,000 tests take (computed) | vs pandas, end to end | Peak RAM |
 |---|---|---:|---:|---:|---:|---:|
 | pandas | a groupby per experiment | 3.84 [3.49-4.36] | 3.42 | 48.7 min | 1x | 1.6 GiB |
 | numpy | boolean-mask sums per experiment | 8.76 [7.93-8.90] | 6.84 | 24.4 min | 2x | 1.6 GiB |
@@ -31,7 +34,7 @@ thermal or performance warning before or after the runs. Reproduce with `make p9
 | bucketed | re-randomise 1,000 hash buckets; one small product per batch | 157,237 [156,544-180,160] | 157,237 | 64 ms | 45,975x | 9.3 GiB |
 | bucketed-mlx | bucketed, product on the Apple GPU | 143,667 [71,656-145,026] | 143,667 | 70 ms | 42,007x | 10.0 GiB |
 
-Drawing one 50/50 assignment for 11,882,655 users takes 32 ms (31.20 per second); user-level backends pay this on top of the sums. The bucketed path re-randomises 1,000 hash buckets instead of users, so drawing is nearly free, and its test is a delta-method test with buckets as units.
+Drawing one 50/50 assignment for 11,882,655 users takes 32 ms (31.20 per second); user-level backends pay this on top of the sums. The bucketed path re-randomises 1,000 hash buckets instead of users, so drawing is nearly free and happens inside its timed call (both of its rate columns are measured); its test is a delta-method test with buckets as units.
 bucketed: A/A FPR visit=0.0502 conversion=0.0502 over 1,000,000 sims x 3 seeds.
 bucketed-mlx: A/A FPR visit=0.0502 conversion=0.0502 over 1,000,000 sims x 3 seeds.
 <!-- END p9_bench -->
@@ -47,8 +50,9 @@ that this is limited by memory traffic, not arithmetic. I didn't profile it to c
 
 **End to end, the random numbers are the bottleneck.** Drawing one assignment for 11.9 million
 users with NumPy's generator takes 32 ms, so no user-level method that draws fresh assignments
-can exceed about 31 tests per second. Numba gets 27. Ten thousand user-level A/A tests take
-about 6 minutes this way, against 49 minutes for a pandas loop.
+can exceed about 31 tests per second. Numba's sums plus that draw come to 27 per second, which
+puts ten thousand user-level A/A tests at about 6 minutes, against 49 minutes for a pandas loop
+(both computed from the timings).
 
 **Re-randomising buckets changes the scale.** Users are hashed into 1,000 buckets of about
 11,900 each. Assigning whole buckets makes each test one row of a (tests x 1,000) by (1,000 x 9)

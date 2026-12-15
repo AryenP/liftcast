@@ -13,7 +13,8 @@ out=results/env; mkdir -p "$out"
   pmset -g therm 2>/dev/null || true
   uname -m
 } > "$out/hardware.txt"
-uv pip freeze > "$out/freeze.txt"
+# The editable install of this repo is listed as "-e ." so no local path is recorded.
+uv pip freeze | sed 's|^-e file://.*|-e .|' > "$out/freeze.txt"
 echo "Thermal check (three back-to-back runs, seconds):" > "$out/thermal.txt"
 for _ in 1 2 3; do
   uv run python -c "import numpy as n,time;a=n.random.rand(4000,4000);t=time.time();[a@a for _ in range(20)];print(round(time.time()-t,2))" >> "$out/thermal.txt"

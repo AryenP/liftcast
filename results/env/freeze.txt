@@ -55,7 +55,7 @@ jsonschema-specifications==2025.9.1
 kernels==0.19.1
 kiwisolver==1.5.1
 librt==0.17.0
--e file:///Users/AryenP/liftcast
+-e .
 lightgbm==4.7.0
 lightning-utilities==0.15.3
 llvmlite==0.50.0

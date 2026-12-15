@@ -300,12 +300,21 @@ the winning submission on the evaluation window (largest per-level difference 1.
 
 **Protocol.** Four backtest windows, BT1 d_1830-1857, BT2 d_1858-1885, BT3 d_1886-1913 and
 BT4 d_1914-1941 (the official validation window). For each, models are trained on the days
-before the window only. The model, its features and its hyperparameters are chosen on the mean
-WRMSSE over BT1-BT4, ties broken by BT4. Only then is a model retrained on d_1-d_1941 and
+before the window only. Model selection uses the mean WRMSSE over BT1-BT4, ties broken by BT4,
+a rule fixed before any model was run. LightGBM's training settings were fixed in advance and
+not searched; anything that was compared, such as Chronos's median against its decile mean, was
+compared on the backtests. Only then is a model retrained on d_1-d_1941 and
 scored on the evaluation window d_1942-1969, through `scripts/m5_final.py`, which appends a line
 to [`results/m5_final_log.csv`](../results/m5_final_log.csv) on every invocation (gate G6). The
 final configuration was committed with its backtest scores (`d1539f3`) before any model was
-scored on the evaluation window.
+scored on the evaluation window. Each of the seven models in Table 3 was then scored there once.
+Three of them are LightGBM (two components and their blend), so that family was scored three
+times, one run per configuration; the reported number is the blend's, chosen beforehand.
+
+**Foundation-model training data.** Chronos-Bolt's model card says it had no exposure during
+training to the 27 datasets of the Chronos paper's zero-shot benchmark, and Table 3 of that
+paper (Ansari et al., 2024) lists M5 among them. We rely on the developers for this and cannot
+check it.
 
 **Intervals (gate G10).** Split-conformal: residuals of the four backtest forecasts, grouped
 into bins of the point forecast because the spread of count demand grows with its level, give
@@ -415,7 +424,7 @@ ran once. Results: [UPWORTHY.md](UPWORTHY.md).
 | G3 | Estimators match statsmodels HC2 (1e-8) and a bootstrap (2%) | FAIL | outside tolerance: cuped se (largest relative difference 3.9e-03); everything else passes |
 | G4 | A/A false-positive rate inside the 99% band at n ≥ 100k; p-values uniform | FAIL | 10,000 runs: 63/64 cells in band (range 0.0442–0.0554); 100,000 runs: 15/16 cells in band (range 0.0481–0.0505); KS uniformity never rejected |
 | G5 | Simulated Welch power equals the analytic formula within Monte Carlo error | FAIL | 5/10 cells agree; misses are rare-event, small-arm cells |
-| G6 | Every look at the M5 evaluation window is logged | pass | 7 logged runs over 7 models; no model scored twice |
+| G6 | Every look at the M5 evaluation window is logged | pass | 7 logged runs over 7 models; no model scored twice; families scored more than once: LGBM 3 times (one run per configuration) |
 | G7 | Sequential boundaries match published values; valid methods keep FPR ≤ 5.56% | pass | 10 boundaries within 5e-4 of Jennison & Turnbull; FPR 0.0105–0.0485 |
 | G8 | Bridge estimators: coverage and FPR inside the Monte Carlo band | pass | coverage 94.96–95.78%, FPR 4.21–5.04% over 30,000 runs |
 | G9 | Qini and AUUC match scikit-uplift | pass | largest relative difference 0.0e+00 on 200,000 Criteo rows with a heavily tied score (tolerance 1e-6) |

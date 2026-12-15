@@ -116,8 +116,9 @@ Write-up: [docs/WRITEUP-bridge.md](docs/WRITEUP-bridge.md). Stratified assignmen
   comparisons, a five-look O'Brien-Fleming design agrees with the end-of-test result 95.0% of
   the time; mSPRT stops sooner (median 8 days against 23.5) and agrees 83.2% of the time.
   [docs/SEQUENTIAL.md](docs/SEQUENTIAL.md)
-- **A/A tests per second.** On 11.9 million users the fastest user-level backend runs about 27
-  A/A tests per second, and drawing the random assignment, not the test, is what limits it.
+- **A/A tests per second.** On 11.9 million users the fastest user-level backend computes 228
+  A/A tests per second once the assignments exist, but drawing each assignment takes 32 ms, which
+  caps any user-level method at about 31 per second.
   Re-randomising 1,000 hash buckets instead of users runs 157,237 per second, with a
   false-positive rate of 0.0502 over 3,000,000 tests. [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
 
@@ -166,7 +167,7 @@ the whole path (spec, SQL scan, estimators, HTML) is timed in
 | G3 | Estimators match statsmodels HC2 (1e-8) and a bootstrap (2%) | FAIL | outside tolerance: cuped se (largest relative difference 3.9e-03); everything else passes |
 | G4 | A/A false-positive rate inside the 99% band at n ≥ 100k; p-values uniform | FAIL | 10,000 runs: 63/64 cells in band (range 0.0442–0.0554); 100,000 runs: 15/16 cells in band (range 0.0481–0.0505); KS uniformity never rejected |
 | G5 | Simulated Welch power equals the analytic formula within Monte Carlo error | FAIL | 5/10 cells agree; misses are rare-event, small-arm cells |
-| G6 | Every look at the M5 evaluation window is logged | pass | 7 logged runs over 7 models; no model scored twice |
+| G6 | Every look at the M5 evaluation window is logged | pass | 7 logged runs over 7 models; no model scored twice; families scored more than once: LGBM 3 times (one run per configuration) |
 | G7 | Sequential boundaries match published values; valid methods keep FPR ≤ 5.56% | pass | 10 boundaries within 5e-4 of Jennison & Turnbull; FPR 0.0105–0.0485 |
 | G8 | Bridge estimators: coverage and FPR inside the Monte Carlo band | pass | coverage 94.96–95.78%, FPR 4.21–5.04% over 30,000 runs |
 | G9 | Qini and AUUC match scikit-uplift | pass | largest relative difference 0.0e+00 on 200,000 Criteo rows with a heavily tied score (tolerance 1e-6) |

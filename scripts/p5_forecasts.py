@@ -4,7 +4,8 @@ For each 28-day experiment window, forecast every item-store series from an orig
 before the window starts and save the forecast *total over the window* as a per-unit covariate.
 
 ``forecast_p2``       the M5 LightGBM forecaster (``LGBM_nonrec``), retrained at each origin
-``forecast_chronos``  Chronos-Bolt, zero-shot (no training on M5 at all)
+``forecast_chronos``  Chronos-Bolt, zero-shot (not trained or fine-tuned on M5 here; see METHOD.md
+                      section 7 for what its developers say about M5 in its pretraining data)
 
 Both see sales strictly before the window, so both are valid pre-treatment covariates whatever
 their accuracy. The forecaster's configuration was fixed on the M5 backtests BT1-BT3, which

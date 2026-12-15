@@ -10,10 +10,11 @@ M5 is 30,490 Walmart item-store series, summed into 42,840 series over 12 levels
 WRMSSE. Before trusting any score I checked my scorer against the reference one on the winning
 submission. Both give 0.520438.
 
-The rule was fixed before I had any numbers: four 28-day backtests ending at d_1941, and the
-lowest mean WRMSSE wins. Then score the evaluation window once per model, through one script
+The rule was fixed before I had any numbers: four 28-day backtests ending at d_1941, lowest
+mean WRMSSE wins, ties broken by BT4. Then score the evaluation window once per model, through one script
 that logs every run. The choice went into a commit (`d1539f3`) with its backtest scores
-before any of my models was scored on d_1942-1969. The log has seven lines, one per model.
+before any of my models was scored on d_1942-1969. The log has seven lines, one per model. Three of them are LightGBM: the two halves and the
+blend, one run each.
 
 <!-- BEGIN m5_table3 -->
 **Table 3. M5 accuracy, WRMSSE (lower is better).** Backtests BT1-BT4 are d_1830-1941 in four
@@ -112,7 +113,8 @@ Zero-shot Chronos-Bolt (small) scored 1.040, worse than seasonal naive. Its defa
 forecast is the median, and the median of an item that sells a few times a month is about zero.
 That version's total came in 33-37% below actual sales on every backtest. Taking the mean of its
 nine deciles instead brought it to 14-18% below and cut the backtest WRMSSE from 2.05 to 1.20.
-That's still a model that has never seen these series losing to last week's sales.
+Its developers say M5 wasn't in its training data (the Chronos paper lists M5 among its
+zero-shot test sets), so this is a fair zero-shot test, and it still loses to last week's sales.
 
 ## Intervals
 

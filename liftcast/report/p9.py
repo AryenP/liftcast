@@ -59,7 +59,7 @@ def build(results: pd.DataFrame) -> None:
         "Median of 3 runs, each in a fresh process with a warm-up discarded; brackets give the min-max.",
         "",
         "| Backend | How the per-arm sums are computed | Tests per second, sums only | Tests per second, "
-        "including drawing the assignment | 10,000 tests take | vs pandas | Peak RAM |",
+        "including drawing the assignment (computed) | 10,000 tests take (computed) | vs pandas, end to end | Peak RAM |",
         "|---|---|---:|---:|---:|---:|---:|",
     ]
     order = [b for b in (*USER_LEVEL, "bucketed", "bucketed-mlx") if b in bench.index]
@@ -76,7 +76,8 @@ def build(results: pd.DataFrame) -> None:
         "",
         f"Drawing one 50/50 assignment for {n:,} users takes {_duration(1 / draw)} ({draw:,.2f} per second); "
         "user-level backends pay this on top of the sums. The bucketed path re-randomises 1,000 hash buckets "
-        "instead of users, so drawing is nearly free, and its test is a delta-method test with buckets as units.",
+        "instead of users, so drawing is nearly free and happens inside its timed call (both of its rate columns "
+        "are measured); its test is a delta-method test with buckets as units.",
     ]
     for backend in ("bucketed", "bucketed-mlx"):
         if backend in bench.index and isinstance(bench.loc[backend, "notes"], str):
