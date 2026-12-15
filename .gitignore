@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.DS_Store
+lightning_logs/
+reports/
+*.parquet
+# Datasets live in ~/data/liftcast and are never committed.
+data_local/

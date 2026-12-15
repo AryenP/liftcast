@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "liftcast"
+version = "0.1.0"
+description = "Experimentation and forecasting toolkit: calibrated A/B test estimators, an M5-benchmarked forecasting stack, and forecasts used as control variates."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Aryen Palkar" }]
+dependencies = [
+  # Version floors only: the lock file (uv.lock) pins the exact, mutually compatible set.
+  # data + SQL
+  "polars>=1.0", "duckdb>=1.1", "pyarrow>=17", "pandas>=2.2", "numpy>=2.0",
+  # stats + causal
+  "scipy>=1.13", "statsmodels>=0.14", "scikit-learn>=1.5",
+  "econml>=0.15", "scikit-uplift>=0.5", "lightgbm>=4.5", "numba>=0.60",
+  # forecasting
+  "statsforecast>=2.0", "mlforecast>=1.0", "neuralforecast>=3.0",
+  "hierarchicalforecast>=1.2", "utilsforecast>=0.2.10", "datasetsforecast>=1.0",
+  "chronos-forecasting>=2.0", "timesfm>=1.3", "torch>=2.4",
+  # product surface
+  "marimo>=0.20", "fastapi>=0.115", "uvicorn[standard]", "pydantic>=2.8", "typer", "pyyaml", "jinja2",
+  "matplotlib>=3.9", "altair>=5.4", "xxhash", "openpyxl", "psutil",
+]
+
+[project.optional-dependencies]
+mac = ["mlx>=0.32,<0.33"]
+dev = ["pytest", "pytest-xdist", "hypothesis", "ruff", "mypy"]
+
+[project.scripts]
+liftcast = "liftcast.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["liftcast"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["slow: Monte Carlo checks that take more than a few seconds"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "NPY"]
+ignore = ["E501"]  # line length is the formatter's job

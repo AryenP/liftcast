@@ -1,0 +1,31 @@
+liftcast
+Copyright 2026 Aryen Palkar
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository contains code, derived metrics, plots and split definitions only.
+No dataset is redistributed here. The analyses use the following data, each under
+its own terms:
+
+Datasets
+--------
+* Criteo Uplift Prediction Dataset v2.1. Criteo AI Lab. CC BY-NC-SA 4.0.
+  Diemert, Betlei, Renaudin, Amini, "A Large Scale Benchmark for Uplift Modeling",
+  AdKDD 2018; extended version arXiv:2111.10106. Non-commercial use only.
+* M5 Forecasting (Walmart unit sales). CC BY 4.0 per the Zenodo copy (record 12636070).
+  Makridakis, Spiliotis, Assimakopoulos, "M5 accuracy competition: Results, findings,
+  and conclusions", International Journal of Forecasting, 2022.
+* Upworthy Research Archive. CC BY 4.0.
+  Matias, Munger, Aubin Le Quere, Ebersole, Scientific Data 8, 195 (2021).
+* ASOS Digital Experiments Dataset. CC BY 4.0 (per the dataset's OSF metadata).
+  Liu, Kapadia, Hu, Alves, Alzueta, "Datasets for Online Controlled Experiments",
+  NeurIPS Datasets and Benchmarks 2021, arXiv:2111.10198. The authors state that the
+  data does not represent ASOS's overall business or experimentation programme.
+* MineThatData E-Mail Analytics and Data Mining Challenge (Kevin Hillstrom, 2008).
+  Publicly released for analysis; no formal licence stated. Not redistributed.
+* Online Retail II. UCI Machine Learning Repository (dataset 502). CC BY 4.0.
+
+Pretrained models (downloaded at run time, not redistributed)
+-------------------------------------------------------------
+* Chronos (Amazon). Apache-2.0.
+* TimesFM 2.5 (Google Research). Apache-2.0.
