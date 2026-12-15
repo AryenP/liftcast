@@ -1,0 +1,11 @@
+phase,dataset,subset,n,estimator_or_model,metric,value,ci_low,ci_high,sims,seed_start,seed_end,window,tier,backend,wall_s,peak_rss_mb,commit,timestamp,notes
+P1,synthetic_binomial,g5_formula_check,10000,welch_on_exact_binomials,power:visit,0.480275,0.4782392078326645,0.48231126168585414,400000,1,1,,big (>= 32 GB),,,,fe7ebd2,2026-12-15T04:42:34+00:00,formula 0.4724
+P1,synthetic_binomial,g5_formula_check,30000,welch_on_exact_binomials,power:visit,0.8942325,0.8929740257097367,0.8954815852826382,400000,1,1,,big (>= 32 GB),,,,fe7ebd2,2026-12-15T04:42:34+00:00,formula 0.9057
+P1,synthetic_binomial,g5_formula_check,100000,welch_on_exact_binomials,power:visit,0.9999425,0.9999037909025459,0.9999686979611534,400000,1,1,,big (>= 32 GB),,,,fe7ebd2,2026-12-15T04:42:34+00:00,formula 1.0000
+P1,synthetic_binomial,g5_formula_check,300000,welch_on_exact_binomials,power:visit,1.0,0.9999867542943087,1.0,400000,1,1,,big (>= 32 GB),,,,fe7ebd2,2026-12-15T04:42:34+00:00,formula 1.0000
+P1,synthetic_binomial,g5_formula_check,1000000,welch_on_exact_binomials,power:visit,1.0,0.9999867542943087,1.0,400000,1,1,,big (>= 32 GB),,,,fe7ebd2,2026-12-15T04:42:34+00:00,formula 1.0000
+P1,synthetic_binomial,g5_formula_check,10000,welch_on_exact_binomials,power:conversion,0.2478925,0.24613569159282123,0.24965531018276912,400000,1,1,,big (>= 32 GB),,,,fe7ebd2,2026-12-15T04:42:34+00:00,formula 0.1459
+P1,synthetic_binomial,g5_formula_check,30000,welch_on_exact_binomials,power:conversion,0.38504,0.3830583109358145,0.3870244255448623,400000,1,1,,big (>= 32 GB),,,,fe7ebd2,2026-12-15T04:42:34+00:00,formula 0.3420
+P1,synthetic_binomial,g5_formula_check,100000,welch_on_exact_binomials,power:conversion,0.7845025,0.7828232914738439,0.7861749352060918,400000,1,1,,big (>= 32 GB),,,,fe7ebd2,2026-12-15T04:42:34+00:00,formula 0.8091
+P1,synthetic_binomial,g5_formula_check,300000,welch_on_exact_binomials,power:conversion,0.99635,0.9960971611300964,0.9965909511422204,400000,1,1,,big (>= 32 GB),,,,fe7ebd2,2026-12-15T04:42:34+00:00,formula 0.9984
+P1,synthetic_binomial,g5_formula_check,1000000,welch_on_exact_binomials,power:conversion,1.0,0.9999867542943087,1.0,400000,1,1,,big (>= 32 GB),,,,fe7ebd2,2026-12-15T04:42:34+00:00,formula 1.0000

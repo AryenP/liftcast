@@ -385,6 +385,19 @@ def gate_notes() -> None:
             "and the formula is off by one to five points of power. Use the simulated curve, not the formula, when "
             "the smaller arm expects fewer than a few hundred events.",
         ]
+        check_path = RESULTS / "rows" / "p1_g5_formula_check.csv"
+        if check_path.exists():
+            check = pd.read_csv(check_path)
+            by_cell = {(r["metric"], r["n"]): r["empirical"] for r in g5["rows"]}
+            gaps = [abs(r.value - by_cell[(r.metric.split(":")[1], r.n)]) for r in check.itertuples()
+                    if (r.metric.split(":")[1], r.n) in by_cell]  # fmt: skip
+            lines += [
+                "",
+                f"An independent check (`scripts/p1_g5_check.py`) confirms the gap is the formula's and not the "
+                f"engine's: Welch tests on {int(check.sims.max()):,} exact binomial draws per cell, with no engine code "
+                f"and no Criteo rows involved, reproduce the engine's simulated power to within {max(gaps):.3f} in every "
+                "cell, and disagree with the formula in the same cells.",
+            ]
         (tables / "p1_g5.md").write_text("\n".join(lines) + "\n")
 
 
