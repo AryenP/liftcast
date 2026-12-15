@@ -125,6 +125,9 @@ p-value. Full-population cells use every control user (2,096,937) or every treat
 | control | 85/15 | 2,096,937 | visit | 0.0477 | 0.0479 | 0.0442 † |  |  | 0.0522 | 10,000 |
 | control | 85/15 | 2,096,937 | conversion | 0.0520 | 0.0501 | 0.0507 |  |  |  | 10,000 |
 | control | 85/15 | 2,096,937 | conversion / visit |  |  |  | 0.0524 | 0.0524 |  | 10,000 |
+| control | 85/15 | 2,096,937 | visit | 0.0496 | 0.0501 | 0.0495 |  |  | 0.0497 | 100,000 |
+| control | 85/15 | 2,096,937 | conversion | 0.0497 | 0.0495 | 0.0492 |  |  |  | 100,000 |
+| control | 85/15 | 2,096,937 | conversion / visit |  |  |  | 0.0499 | 0.0499 |  | 100,000 |
 | treated | 50/50 | 11,882,655 | visit | 0.0511 | 0.0466 | 0.0494 |  |  | 0.0508 | 10,000 |
 | treated | 50/50 | 11,882,655 | conversion | 0.0476 | 0.0502 | 0.0481 |  |  |  | 10,000 |
 | treated | 50/50 | 11,882,655 | conversion / visit |  |  |  | 0.0471 | 0.0471 |  | 10,000 |
@@ -162,7 +165,7 @@ Nominal rate 0.05. 99% Monte Carlo band (10,000 runs: 0.0444–0.0556; 100,000 r
 <!-- BEGIN p1_g4 -->
 **G4 (A/A calibration, n ≥ 100k) at 10,000 runs per cell: FAIL.** 64 estimator × metric × cell false-positive rates range from 0.0442 to 0.0554 against a 99% Monte Carlo band of 0.0444–0.0556. Outside: control_85-15_full cupac:visit = 0.0442 (10,000 runs). KS tests of p-value uniformity: 64 tests, smallest Holm-adjusted p = 1.000, 0 rejections at 0.01.
 
-**G4 (A/A calibration, n ≥ 100k) at 100,000 runs per cell: FAIL.** 8 estimator × metric × cell false-positive rates range from 0.0481 to 0.0505 against a 99% Monte Carlo band of 0.0482–0.0518. Outside: control_50-50_full cuped:visit = 0.0481 (100,000 runs). KS tests of p-value uniformity: 8 tests, smallest Holm-adjusted p = 1.000, 0 rejections at 0.01.
+**G4 (A/A calibration, n ≥ 100k) at 100,000 runs per cell: FAIL.** 16 estimator × metric × cell false-positive rates range from 0.0481 to 0.0505 against a 99% Monte Carlo band of 0.0482–0.0518. Outside: control_50-50_full cuped:visit = 0.0481 (100,000 runs). KS tests of p-value uniformity: 16 tests, smallest Holm-adjusted p = 0.097, 0 rejections at 0.01.
 <!-- END p1_g4 -->
 
 Real-effect power draws `n` users at the real 85/15 split (stratified by arm, with replacement)

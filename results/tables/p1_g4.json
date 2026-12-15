@@ -17,7 +17,7 @@
       "pass": false
     },
     "100000": {
-      "cells_checked": 8,
+      "cells_checked": 16,
       "band": [
         0.048224614520730784,
         0.05177538547926922
@@ -27,8 +27,8 @@
       "out_of_band": [
         "control_50-50_full cuped:visit = 0.0481 (100,000 runs)"
       ],
-      "ks_tests": 8,
-      "ks_min_holm_p": 1.0,
+      "ks_tests": 16,
+      "ks_min_holm_p": 0.0973123735268432,
       "ks_rejections_at_0.01": 0,
       "pass": false
     }

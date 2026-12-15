@@ -1,0 +1,20 @@
+phase,dataset,subset,n,estimator_or_model,metric,value,ci_low,ci_high,sims,seed_start,seed_end,window,tier,backend,wall_s,peak_rss_mb,commit,timestamp,notes
+P3,criteo,all arms,13979592.0,scorecard,end_to_end_wall_s,2.1505554999457672,,,,,,,big (>= 32 GB),duckdb-4-threads,2.1505554999457672,742.46875,aa774da,2026-12-15T04:31:35+00:00,spec load + SQL scan + estimators + HTML; target 60 s; query alone 2.036 s
+P3,criteo,all arms,13979592.0,chi-square,srm:p_value,0.9989242531220275,,,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,welch,visit:effect,0.010342403129198284,0.010055628155558312,0.010629178102838257,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,welch,visit:relative_lift,0.27073675539019615,0.2615329214618766,0.2799405893185157,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,cuped,visit:effect,0.007859180574906048,0.007606438579905867,0.00811192256990623,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,cuped,visit:relative_lift,0.19496030370164275,0.18767494283648967,0.20224566456679582,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,cuped[f9],visit:variance_reduction,0.2232659901763815,,,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,rho 0.4952; used for decision: False
+P3,criteo,Treatment vs Control,13979592.0,welch,balance:f9:p_value,3.650249828197774e-231,,,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,difference 0.166336; imbalanced=True
+P3,criteo,Treatment vs Control,13979592.0,holm,visit:p_adjusted,0.0,,,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,decision on welch
+P3,criteo,Treatment vs Control,13979592.0,welch,conversion:effect,0.0011518730521316279,0.001084505777075477,0.0012192403271877787,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,welch,conversion:relative_lift,0.594488117725262,0.5428710309245734,0.6461052045259505,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,cuped,conversion:effect,0.0010243069165211918,0.000959591413158634,0.0010890224198837496,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,cuped,conversion:relative_lift,0.5006340571015391,0.45615775427279764,0.5451103599302806,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,cuped[f4],conversion:variance_reduction,0.07717637300613744,,,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,rho 0.2986; used for decision: False
+P3,criteo,Treatment vs Control,13979592.0,welch,balance:f4:p_value,1.0808850518684628e-26,,,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,difference 0.00271956; imbalanced=True
+P3,criteo,Treatment vs Control,13979592.0,benjamini-hochberg,conversion:p_adjusted,6.389614954053328e-246,,,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,decision on welch
+P3,criteo,Treatment vs Control,13979592.0,delta,conversion_per_visit:effect,0.012922400900175608,0.01127745814024187,0.014567343660109346,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,delta,conversion_per_visit:relative_lift,0.2547745321458447,0.21518446668321634,0.2943645976084731,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,
+P3,criteo,Treatment vs Control,13979592.0,benjamini-hochberg,conversion_per_visit:p_adjusted,1.7102748640490317e-53,,,,,,,big (>= 32 GB),duckdb-4-threads,,,aa774da,2026-12-15T04:31:35+00:00,decision on delta

@@ -1,0 +1,18 @@
+### Scorecard: hillstrom
+
+Sample ratio check: passed (chi-square 0.203, p = 0.9037; Mens E-Mail 21,307, Womens E-Mail 21,387, No E-Mail 21,306).
+
+| Metric | Role | Arm | Control | Treatment | Change | Relative lift | CI (relative) | p | Adjusted p | Correction | Variance reduction | Significant |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---|
+| Visit rate | primary | Mens E-Mail | 10.62% | 18.28% | +7.66 pp | +72.1% | +63.8% to +80.4% | <0.0001 | <0.0001 | Holm | n/a | yes |
+| Visit rate | primary | Womens E-Mail | 10.62% | 15.14% | +4.52 pp | +42.6% | +35.4% to +49.8% | <0.0001 | <0.0001 | Holm | n/a | yes |
+| Conversion rate | secondary | Mens E-Mail | 0.57% | 1.25% | +0.68 pp | +118.8% | +72.2% to +165.5% | <0.0001 | <0.0001 | BH | n/a | yes |
+| Conversion rate | secondary | Womens E-Mail | 0.57% | 0.88% | +0.31 pp | +54.3% | +19.3% to +89.3% | 0.0002 | 0.0004 | BH | n/a | yes |
+| Spend per customer | secondary | Mens E-Mail | 0.654 | 1.421 | +0.7674 | +117.4% | +54.1% to +180.6% | <0.0001 | <0.0001 | BH | 0.04% | yes |
+| Spend per customer | secondary | Womens E-Mail | 0.6536 | 1.076 | +0.4227 | +64.7% | +14.7% to +114.6% | 0.0012 | 0.0024 | BH | 0.04% | yes |
+| Spend per visitor | secondary | Mens E-Mail | 6.149 | 7.784 | +1.636 | +26.6% | -9.8% to +63.0% | 0.0976 | 0.1301 | BH | n/a | no |
+| Spend per visitor | secondary | Womens E-Mail | 6.149 | 7.115 | +0.9662 | +15.7% | -18.9% to +50.4% | 0.3332 | 0.3808 | BH | n/a | no |
+| Conversion per visit | secondary | Mens E-Mail | 5.39% | 6.86% | +1.46 pp | +27.1% | +0.7% to +53.6% | 0.0191 | 0.0305 | BH | n/a | yes |
+| Conversion per visit | secondary | Womens E-Mail | 5.39% | 5.84% | +0.44 pp | +8.2% | -15.7% to +32.2% | 0.4806 | 0.4806 | BH | n/a | no |
+
+This experiment compared Mens E-Mail and Womens E-Mail with No E-Mail across 64,000 units. The split is healthy: 21,307 / 21,387 / 21,306 units (33.3% / 33.4% / 33.3%) in Mens E-Mail / Womens E-Mail / No E-Mail against a designed 33.3% / 33.3% / 33.3% (sample ratio p = 0.9037). Primary metric, Visit rate. Mens E-Mail: 10.62% to 18.28% (+7.66 pp, +72.1% relative, 95% CI +63.8% to +80.4%; Holm-adjusted p <0.0001), a significant change; Womens E-Mail: 10.62% to 15.14% (+4.52 pp, +42.6% relative, 95% CI +35.4% to +49.8%; Holm-adjusted p <0.0001), a significant change. Secondary metrics that moved: Conversion rate, Mens E-Mail: 0.57% to 1.25% (+0.68 pp, +118.8% relative, 95% CI +72.2% to +165.5%; BH-adjusted p <0.0001); Conversion rate, Womens E-Mail: 0.57% to 0.88% (+0.31 pp, +54.3% relative, 95% CI +19.3% to +89.3%; BH-adjusted p = 0.0004); Spend per customer, Mens E-Mail: 0.654 to 1.421 (+0.7674, +117.4% relative, 95% CI +54.1% to +180.6%; BH-adjusted p <0.0001, CUPED-adjusted); Spend per customer, Womens E-Mail: 0.6536 to 1.076 (+0.4227, +64.7% relative, 95% CI +14.7% to +114.6%; BH-adjusted p = 0.0024, CUPED-adjusted); Conversion per visit, Mens E-Mail: 5.39% to 6.86% (+1.46 pp, +27.1% relative, 95% CI +0.7% to +53.6%; BH-adjusted p = 0.0305). No detectable change in: Spend per visitor for Mens E-Mail (+26.6%, 95% CI -9.8% to +63.0%); Spend per visitor for Womens E-Mail (+15.7%, 95% CI -18.9% to +50.4%); Conversion per visit for Womens E-Mail (+8.2%, 95% CI -15.7% to +32.2%). The multiple-testing adjustment changed no conclusion: 7 of 10 comparisons are significant at 0.05 both before and after adjustment. Caveat: Spend per visitor, Conversion per visit are measured only among units with a non-zero denominator, a group the treatment itself changes, so a difference there describes a changed mix of units and is not the effect of treatment on any one of them.

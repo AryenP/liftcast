@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hillstrom · experiment scorecard</title>
+<style>
+  :root {
+    --ink: #1b1f24;
+    --muted: #57606a;
+    --faint: #6e7781;
+    --rule: #d8dde3;
+    --rule-soft: #eaedf0;
+    --page: #f6f7f8;
+    --surface: #ffffff;
+    --accent: #1d4f7c;
+    --ok-ink: #23533c;
+    --ok-bg: #f1f6f3;
+    --ok-rule: #b9d3c5;
+    --bad-ink: #7d1a12;
+    --bad-bg: #fcebe9;
+    --bad-rule: #b3261e;
+    --warn-ink: #5c3d00;
+    --warn-bg: #fdf6e3;
+    --warn-rule: #b7791f;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 28px 56px; }
+  header { margin-bottom: 28px; }
+  .eyebrow { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
+  h1 { margin: 0 0 14px; font-size: 28px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; }
+  h2 { margin: 0 0 4px; font-size: 17px; line-height: 1.3; font-weight: 650; }
+  h3 { margin: 22px 0 8px; font-size: 14px; font-weight: 650; }
+  p { margin: 0 0 10px; }
+  .lede { max-width: 74ch; color: var(--ink); }
+  .lede dt { float: left; clear: left; width: 6.5em; color: var(--muted); }
+  .lede dd { margin: 0 0 6px 6.5em; }
+  .note { color: var(--muted); font-size: 13.5px; max-width: 80ch; }
+  section {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 22px 24px 20px;
+    margin-bottom: 18px;
+  }
+  .banner {
+    border: 1px solid var(--ok-rule);
+    border-left-width: 4px;
+    background: var(--ok-bg);
+    color: var(--ok-ink);
+    border-radius: 6px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+  }
+  .banner strong { display: block; font-size: 15.5px; margin-bottom: 2px; }
+  .banner p { margin: 0; color: inherit; }
+  .banner.fail { border-color: var(--bad-rule); background: var(--bad-bg); color: var(--bad-ink); }
+  .banner.fail strong { font-size: 17px; }
+  .banner.warn { border-color: var(--warn-rule); background: var(--warn-bg); color: var(--warn-ink); }
+  .summary p { max-width: 82ch; }
+  .caveat { border-top: 1px solid var(--rule-soft); padding-top: 10px; margin-top: 12px; color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  caption { text-align: left; color: var(--muted); font-size: 13.5px; padding-bottom: 10px; caption-side: top; }
+  th, td { padding: 7px 10px; text-align: right; white-space: nowrap; vertical-align: baseline; }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; border-bottom: 1px solid var(--rule); }
+  td { border-bottom: 1px solid var(--rule-soft); }
+  th.text, td.text { text-align: left; }
+  td.wrap { white-space: normal; min-width: 280px; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tr.group td { border-top: 1px solid var(--rule); }
+  tbody tr.group:first-child td { border-top: 0; }
+  td.metric { font-weight: 600; }
+  .role { display: block; color: var(--faint); font-weight: 400; font-size: 12px; }
+  .sub { display: block; color: var(--faint); font-size: 12px; }
+  .verdict { font-weight: 600; }
+  .verdict.flat { font-weight: 400; color: var(--muted); }
+  .verdict.harm { color: var(--bad-ink); }
+  figure { margin: 6px 0 0; }
+  figure .scroll svg { display: block; }
+  figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; max-width: 80ch; }
+  ul.rules { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; max-width: 86ch; }
+  ul.rules li { margin-bottom: 4px; }
+  footer { color: var(--muted); font-size: 12.5px; padding: 8px 2px 0; }
+  footer dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+  footer dt { color: var(--faint); }
+  footer dd { margin: 0; font-variant-numeric: tabular-nums; }
+  @media (max-width: 640px) {
+    main { padding: 24px 14px 40px; }
+    section { padding: 16px 14px; }
+    h1 { font-size: 23px; }
+  }
+  @media print {
+    body { background: #fff; }
+    section { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Experiment scorecard</p>
+    <h1>hillstrom</h1>
+    <dl class="lede">
+      <dt>What ran</dt><dd>Two e-mail campaigns, one featuring men&#39;s merchandise and one featuring women&#39;s merchandise, each sent to a random third of 64,000 customers who had purchased in the previous twelve months; the remaining third received no e-mail. Outcomes cover the two weeks after the send.</dd>
+      <dt>Hypothesis</dt><dd>Receiving either e-mail increases the share of customers who visit the website within two weeks, compared with receiving no e-mail.</dd>
+    </dl>
+  </header>
+
+  <div class="banner" role="status" id="srm">
+    <strong>Sample ratio check passed</strong>
+    <p>Observed split 21,307 / 21,387 / 21,306 (33.29% / 33.42% / 33.29%) against a designed 33.33% / 33.33% / 33.33% across Mens E-Mail / Womens E-Mail / No E-Mail
+      (chi-square 0.20, p = 0.9037, alarm threshold 0.001).</p>
+  </div>
+
+
+  <section class="summary" id="summary">
+    <h2>Summary</h2>
+    <p>This experiment compared Mens E-Mail and Womens E-Mail with No E-Mail across 64,000 units.</p>
+    <p>The split is healthy: 21,307 / 21,387 / 21,306 units (33.3% / 33.4% / 33.3%) in Mens E-Mail / Womens E-Mail / No E-Mail against a designed 33.3% / 33.3% / 33.3% (sample ratio p = 0.9037).</p>
+    <p>Primary metric, Visit rate. Mens E-Mail: 10.62% to 18.28% (+7.66 pp, +72.1% relative, 95% CI +63.8% to +80.4%; Holm-adjusted p &lt;0.0001), a significant change; Womens E-Mail: 10.62% to 15.14% (+4.52 pp, +42.6% relative, 95% CI +35.4% to +49.8%; Holm-adjusted p &lt;0.0001), a significant change.</p>
+    <p>Secondary metrics that moved: Conversion rate, Mens E-Mail: 0.57% to 1.25% (+0.68 pp, +118.8% relative, 95% CI +72.2% to +165.5%; BH-adjusted p &lt;0.0001); Conversion rate, Womens E-Mail: 0.57% to 0.88% (+0.31 pp, +54.3% relative, 95% CI +19.3% to +89.3%; BH-adjusted p = 0.0004); Spend per customer, Mens E-Mail: 0.654 to 1.421 (+0.7674, +117.4% relative, 95% CI +54.1% to +180.6%; BH-adjusted p &lt;0.0001, CUPED-adjusted); Spend per customer, Womens E-Mail: 0.6536 to 1.076 (+0.4227, +64.7% relative, 95% CI +14.7% to +114.6%; BH-adjusted p = 0.0024, CUPED-adjusted); Conversion per visit, Mens E-Mail: 5.39% to 6.86% (+1.46 pp, +27.1% relative, 95% CI +0.7% to +53.6%; BH-adjusted p = 0.0305).</p>
+    <p>No detectable change in: Spend per visitor for Mens E-Mail (+26.6%, 95% CI -9.8% to +63.0%); Spend per visitor for Womens E-Mail (+15.7%, 95% CI -18.9% to +50.4%); Conversion per visit for Womens E-Mail (+8.2%, 95% CI -15.7% to +32.2%).</p>
+    <p>The multiple-testing adjustment changed no conclusion: 7 of 10 comparisons are significant at 0.05 both before and after adjustment.</p>
+    <p class="caveat">Caveat: Spend per visitor, Conversion per visit are measured only among units with a non-zero denominator, a group the treatment itself changes, so a difference there describes a changed mix of units and is not the effect of treatment on any one of them.</p>
+  </section>
+
+  <section id="allocation">
+    <h2>Allocation</h2>
+    <div class="scroll">
+    <table>
+      <thead><tr><th class="text">Arm</th><th>Units</th><th>Observed share</th><th>Designed share</th></tr></thead>
+      <tbody>
+        <tr><td class="text">Mens E-Mail</td>
+          <td>21,307</td><td>33.29%</td><td>33.33%</td></tr>
+        <tr><td class="text">Womens E-Mail</td>
+          <td>21,387</td><td>33.42%</td><td>33.33%</td></tr>
+        <tr><td class="text">No E-Mail <span class="sub">control</span></td>
+          <td>21,306</td><td>33.29%</td><td>33.33%</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="metrics">
+    <h2>Metrics</h2>
+    <div class="scroll">
+    <table>
+      <caption>Each treatment arm against No E-Mail. Lifts and intervals are for the estimate used for the decision.</caption>
+      <thead>
+        <tr>
+          <th class="text">Metric</th><th class="text">Arm</th><th>Control</th><th>Treatment</th><th>Change</th>
+          <th>Relative lift</th><th>95% CI (relative)</th><th>p</th><th>Adjusted p</th>
+          <th>Variance reduction</th><th class="text">Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="group">
+          <td class="text metric">Visit rate<span class="role">primary</span></td>
+          <td class="text">Mens E-Mail</td>
+          <td>10.62%</td><td>18.28%</td><td>+7.66 pp</td>
+          <td>+72.1%</td><td>+63.8% to +80.4%</td><td>&lt;0.0001</td>
+          <td>&lt;0.0001<span class="sub">Holm</span></td>
+          <td>n/a</td>
+          <td class="text"><span class="verdict ">Significant increase</span></td>
+        </tr>
+        <tr>
+          <td class="text metric"></td>
+          <td class="text">Womens E-Mail</td>
+          <td>10.62%</td><td>15.14%</td><td>+4.52 pp</td>
+          <td>+42.6%</td><td>+35.4% to +49.8%</td><td>&lt;0.0001</td>
+          <td>&lt;0.0001<span class="sub">Holm</span></td>
+          <td>n/a</td>
+          <td class="text"><span class="verdict ">Significant increase</span></td>
+        </tr>
+        <tr class="group">
+          <td class="text metric">Conversion rate<span class="role">secondary</span></td>
+          <td class="text">Mens E-Mail</td>
+          <td>0.57%</td><td>1.25%</td><td>+0.68 pp</td>
+          <td>+118.8%</td><td>+72.2% to +165.5%</td><td>&lt;0.0001</td>
+          <td>&lt;0.0001<span class="sub">BH</span></td>
+          <td>n/a</td>
+          <td class="text"><span class="verdict ">Significant increase</span></td>
+        </tr>
+        <tr>
+          <td class="text metric"></td>
+          <td class="text">Womens E-Mail</td>
+          <td>0.57%</td><td>0.88%</td><td>+0.31 pp</td>
+          <td>+54.3%</td><td>+19.3% to +89.3%</td><td>0.0002</td>
+          <td>0.0004<span class="sub">BH</span></td>
+          <td>n/a</td>
+          <td class="text"><span class="verdict ">Significant increase</span></td>
+        </tr>
+        <tr class="group">
+          <td class="text metric">Spend per customer<span class="role">secondary · CUPED</span></td>
+          <td class="text">Mens E-Mail</td>
+          <td>0.654</td><td>1.421</td><td>+0.7674</td>
+          <td>+117.4%</td><td>+54.1% to +180.6%</td><td>&lt;0.0001</td>
+          <td>&lt;0.0001<span class="sub">BH</span></td>
+          <td>0.04%</td>
+          <td class="text"><span class="verdict ">Significant increase</span></td>
+        </tr>
+        <tr>
+          <td class="text metric"></td>
+          <td class="text">Womens E-Mail</td>
+          <td>0.6536</td><td>1.076</td><td>+0.4227</td>
+          <td>+64.7%</td><td>+14.7% to +114.6%</td><td>0.0012</td>
+          <td>0.0024<span class="sub">BH</span></td>
+          <td>0.04%</td>
+          <td class="text"><span class="verdict ">Significant increase</span></td>
+        </tr>
+        <tr class="group">
+          <td class="text metric">Spend per visitor<span class="role">secondary · ratio, delta method</span></td>
+          <td class="text">Mens E-Mail</td>
+          <td>6.149</td><td>7.784</td><td>+1.636</td>
+          <td>+26.6%</td><td>-9.8% to +63.0%</td><td>0.0976</td>
+          <td>0.1301<span class="sub">BH</span></td>
+          <td>n/a</td>
+          <td class="text"><span class="verdict flat">No detectable change</span></td>
+        </tr>
+        <tr>
+          <td class="text metric"></td>
+          <td class="text">Womens E-Mail</td>
+          <td>6.149</td><td>7.115</td><td>+0.9662</td>
+          <td>+15.7%</td><td>-18.9% to +50.4%</td><td>0.3332</td>
+          <td>0.3808<span class="sub">BH</span></td>
+          <td>n/a</td>
+          <td class="text"><span class="verdict flat">No detectable change</span></td>
+        </tr>
+        <tr class="group">
+          <td class="text metric">Conversion per visit<span class="role">secondary · ratio, delta method</span></td>
+          <td class="text">Mens E-Mail</td>
+          <td>5.39%</td><td>6.86%</td><td>+1.46 pp</td>
+          <td>+27.1%</td><td>+0.7% to +53.6%</td><td>0.0191</td>
+          <td>0.0305<span class="sub">BH</span></td>
+          <td>n/a</td>
+          <td class="text"><span class="verdict ">Significant increase</span></td>
+        </tr>
+        <tr>
+          <td class="text metric"></td>
+          <td class="text">Womens E-Mail</td>
+          <td>5.39%</td><td>5.84%</td><td>+0.44 pp</td>
+          <td>+8.2%</td><td>-15.7% to +32.2%</td><td>0.4806</td>
+          <td>0.4806<span class="sub">BH</span></td>
+          <td>n/a</td>
+          <td class="text"><span class="verdict flat">No detectable change</span></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Variance reduction detail</h3>
+    <div class="scroll">
+    <table>
+      <caption>CUPED with pre-period covariates. Variance reduction is 1 minus the squared ratio of adjusted to unadjusted standard error, measured on this data.</caption>
+      <thead>
+        <tr><th class="text">Metric</th><th class="text">Arm</th><th class="text">Covariates</th><th class="text">Use</th>
+          <th>Unadjusted change</th><th>Adjusted change</th><th>Unadjusted SE</th><th>Adjusted SE</th>
+          <th>Correlation</th><th>Variance reduction</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="text">Spend per customer</td><td class="text">Mens E-Mail</td><td class="text wrap">history</td>
+          <td class="text">decision</td><td>+0.7698</td><td>+0.7674</td>
+          <td>0.1452</td><td>0.1452</td><td>0.021</td><td>0.04%</td></tr>
+        <tr><td class="text">Spend per customer</td><td class="text">Mens E-Mail</td><td class="text wrap">history, recency, mens, womens, newbie</td>
+          <td class="text">sensitivity only</td><td>+0.7698</td><td>+0.7685</td>
+          <td>0.1452</td><td>0.1452</td><td>0.035</td><td>0.12%</td></tr>
+        <tr><td class="text">Spend per customer</td><td class="text">Womens E-Mail</td><td class="text wrap">history</td>
+          <td class="text">decision</td><td>+0.4244</td><td>+0.4227</td>
+          <td>0.1303</td><td>0.1303</td><td>0.019</td><td>0.04%</td></tr>
+        <tr><td class="text">Spend per customer</td><td class="text">Womens E-Mail</td><td class="text wrap">history, recency, mens, womens, newbie</td>
+          <td class="text">sensitivity only</td><td>+0.4244</td><td>+0.4244</td>
+          <td>0.1303</td><td>0.1303</td><td>0.027</td><td>0.07%</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Covariate balance</h3>
+    <div class="scroll">
+    <table>
+      <caption>Pre-period covariates should have the same mean in every arm. A p-value below 0.001 disables the adjustment that uses the covariate.</caption>
+      <thead>
+        <tr><th class="text">Covariate</th><th class="text">Arm</th><th>Control mean</th><th>Treatment mean</th>
+          <th>Difference</th><th>p</th><th class="text">Result</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="text">history</td><td class="text">Mens E-Mail</td><td>240.88</td><td>242.84</td>
+          <td>+1.95</td><td>0.4320</td>
+          <td class="text"><span class="verdict flat">Balanced</span></td></tr>
+        <tr><td class="text">recency</td><td class="text">Mens E-Mail</td><td>5.7497</td><td>5.7736</td>
+          <td>+0.0239</td><td>0.4807</td>
+          <td class="text"><span class="verdict flat">Balanced</span></td></tr>
+        <tr><td class="text">mens</td><td class="text">Mens E-Mail</td><td>0.55322</td><td>0.55095</td>
+          <td>-0.00228</td><td>0.6362</td>
+          <td class="text"><span class="verdict flat">Balanced</span></td></tr>
+        <tr><td class="text">womens</td><td class="text">Mens E-Mail</td><td>0.54764</td><td>0.55142</td>
+          <td>+0.00378</td><td>0.4335</td>
+          <td class="text"><span class="verdict flat">Balanced</span></td></tr>
+        <tr><td class="text">newbie</td><td class="text">Mens E-Mail</td><td>0.50197</td><td>0.50153</td>
+          <td>-0.000446</td><td>0.9267</td>
+          <td class="text"><span class="verdict flat">Balanced</span></td></tr>
+        <tr><td class="text">history</td><td class="text">Womens E-Mail</td><td>240.88</td><td>242.54</td>
+          <td>+1.65</td><td>0.5012</td>
+          <td class="text"><span class="verdict flat">Balanced</span></td></tr>
+        <tr><td class="text">recency</td><td class="text">Womens E-Mail</td><td>5.7497</td><td>5.7678</td>
+          <td>+0.0182</td><td>0.5925</td>
+          <td class="text"><span class="verdict flat">Balanced</span></td></tr>
+        <tr><td class="text">mens</td><td class="text">Womens E-Mail</td><td>0.55322</td><td>0.54893</td>
+          <td>-0.00429</td><td>0.3726</td>
+          <td class="text"><span class="verdict flat">Balanced</span></td></tr>
+        <tr><td class="text">womens</td><td class="text">Womens E-Mail</td><td>0.54764</td><td>0.5501</td>
+          <td>+0.00246</td><td>0.6093</td>
+          <td class="text"><span class="verdict flat">Balanced</span></td></tr>
+        <tr><td class="text">newbie</td><td class="text">Womens E-Mail</td><td>0.50197</td><td>0.50325</td>
+          <td>+0.00128</td><td>0.7917</td>
+          <td class="text"><span class="verdict flat">Balanced</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="forest">
+    <h2>Relative lift against No E-Mail</h2>
+    <figure>
+      <div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 958 400" width="958" height="400" role="img" aria-label="Relative lift against No E-Mail: point estimates with confidence intervals" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12.5"><line x1="268.0" x2="268.0" y1="14" y2="354" stroke="#d8dde3" stroke-width="1"/><text x="268.0" y="370" text-anchor="middle" fill="#57606a">-50%</text><line x1="356.0" x2="356.0" y1="14" y2="354" stroke="#1b1f24" stroke-width="1.2"/><text x="356.0" y="370" text-anchor="middle" fill="#57606a">0</text><line x1="444.0" x2="444.0" y1="14" y2="354" stroke="#d8dde3" stroke-width="1"/><text x="444.0" y="370" text-anchor="middle" fill="#57606a">+50%</text><line x1="532.0" x2="532.0" y1="14" y2="354" stroke="#d8dde3" stroke-width="1"/><text x="532.0" y="370" text-anchor="middle" fill="#57606a">+100%</text><line x1="620.0" x2="620.0" y1="14" y2="354" stroke="#d8dde3" stroke-width="1"/><text x="620.0" y="370" text-anchor="middle" fill="#57606a">+150%</text><line x1="708.0" x2="708.0" y1="14" y2="354" stroke="#d8dde3" stroke-width="1"/><text x="708.0" y="370" text-anchor="middle" fill="#57606a">+200%</text><text x="488.0" y="390" text-anchor="middle" fill="#57606a">Relative lift against No E-Mail</text><text x="0" y="33.0" fill="#1b1f24"><tspan font-weight="600">Visit rate</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="468.4" x2="497.6" y1="29.0" y2="29.0" stroke="#1d4f7c" stroke-width="2"/><line x1="468.4" x2="468.4" y1="25.0" y2="33.0" stroke="#1d4f7c" stroke-width="2"/><line x1="497.6" x2="497.6" y1="25.0" y2="33.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="483.0" cy="29.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="724" y="33.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+72.1%  (+63.8% to +80.4%)</text><text x="0" y="63.0" fill="#1b1f24"><tspan font-weight="600">Visit rate</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="418.4" x2="443.6" y1="59.0" y2="59.0" stroke="#1d4f7c" stroke-width="2"/><line x1="418.4" x2="418.4" y1="55.0" y2="63.0" stroke="#1d4f7c" stroke-width="2"/><line x1="443.6" x2="443.6" y1="55.0" y2="63.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="431.0" cy="59.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="724" y="63.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+42.6%  (+35.4% to +49.8%)</text><text x="0" y="103.0" fill="#1b1f24"><tspan font-weight="600">Conversion rate</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="483.0" x2="647.3" y1="99.0" y2="99.0" stroke="#1d4f7c" stroke-width="2"/><line x1="483.0" x2="483.0" y1="95.0" y2="103.0" stroke="#1d4f7c" stroke-width="2"/><line x1="647.3" x2="647.3" y1="95.0" y2="103.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="565.2" cy="99.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="724" y="103.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+118.8%  (+72.2% to +165.5%)</text><text x="0" y="133.0" fill="#1b1f24"><tspan font-weight="600">Conversion rate</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="390.0" x2="513.2" y1="129.0" y2="129.0" stroke="#1d4f7c" stroke-width="2"/><line x1="390.0" x2="390.0" y1="125.0" y2="133.0" stroke="#1d4f7c" stroke-width="2"/><line x1="513.2" x2="513.2" y1="125.0" y2="133.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="451.6" cy="129.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="724" y="133.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+54.3%  (+19.3% to +89.3%)</text><text x="0" y="173.0" fill="#1b1f24"><tspan font-weight="600">Spend per customer</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="451.2" x2="673.9" y1="169.0" y2="169.0" stroke="#1d4f7c" stroke-width="2"/><line x1="451.2" x2="451.2" y1="165.0" y2="173.0" stroke="#1d4f7c" stroke-width="2"/><line x1="673.9" x2="673.9" y1="165.0" y2="173.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="562.5" cy="169.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="724" y="173.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+117.4%  (+54.1% to +180.6%)</text><text x="0" y="203.0" fill="#1b1f24"><tspan font-weight="600">Spend per customer</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="381.9" x2="557.8" y1="199.0" y2="199.0" stroke="#1d4f7c" stroke-width="2"/><line x1="381.9" x2="381.9" y1="195.0" y2="203.0" stroke="#1d4f7c" stroke-width="2"/><line x1="557.8" x2="557.8" y1="195.0" y2="203.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="469.8" cy="199.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="724" y="203.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+64.7%  (+14.7% to +114.6%)</text><text x="0" y="243.0" fill="#1b1f24"><tspan font-weight="600">Spend per visitor</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="338.8" x2="466.8" y1="239.0" y2="239.0" stroke="#1d4f7c" stroke-width="2"/><line x1="338.8" x2="338.8" y1="235.0" y2="243.0" stroke="#1d4f7c" stroke-width="2"/><line x1="466.8" x2="466.8" y1="235.0" y2="243.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="402.8" cy="239.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#ffffff"/><text x="724" y="243.0" fill="#57606a" style="font-variant-numeric: tabular-nums">+26.6%  (-9.8% to +63.0%)</text><text x="0" y="273.0" fill="#1b1f24"><tspan font-weight="600">Spend per visitor</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="322.7" x2="444.6" y1="269.0" y2="269.0" stroke="#1d4f7c" stroke-width="2"/><line x1="322.7" x2="322.7" y1="265.0" y2="273.0" stroke="#1d4f7c" stroke-width="2"/><line x1="444.6" x2="444.6" y1="265.0" y2="273.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="383.7" cy="269.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#ffffff"/><text x="724" y="273.0" fill="#57606a" style="font-variant-numeric: tabular-nums">+15.7%  (-18.9% to +50.4%)</text><text x="0" y="313.0" fill="#1b1f24"><tspan font-weight="600">Conversion per visit</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="357.2" x2="450.2" y1="309.0" y2="309.0" stroke="#1d4f7c" stroke-width="2"/><line x1="357.2" x2="357.2" y1="305.0" y2="313.0" stroke="#1d4f7c" stroke-width="2"/><line x1="450.2" x2="450.2" y1="305.0" y2="313.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="403.7" cy="309.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="724" y="313.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+27.1%  (+0.7% to +53.6%)</text><text x="0" y="343.0" fill="#1b1f24"><tspan font-weight="600">Conversion per visit</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="328.3" x2="412.6" y1="339.0" y2="339.0" stroke="#1d4f7c" stroke-width="2"/><line x1="328.3" x2="328.3" y1="335.0" y2="343.0" stroke="#1d4f7c" stroke-width="2"/><line x1="412.6" x2="412.6" y1="335.0" y2="343.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="370.5" cy="339.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#ffffff"/><text x="724" y="343.0" fill="#57606a" style="font-variant-numeric: tabular-nums">+8.2%  (-15.7% to +32.2%)</text></svg></div>
+      <figcaption>Point estimates with 95% intervals. Filled markers are significant after the multiple-testing
+        adjustment for their family; hollow markers are not. The vertical line marks no change.</figcaption>
+    </figure>
+  </section>
+
+  <section id="hte">
+    <h2>Does the effect differ between customer segments?</h2>
+    <p class="note">Segments and the 6 interaction tests below were fixed before results were computed. A segment&#39;s own interval describes that segment; only an interaction test can show that two segments respond differently.</p>
+    <p>Classic hypothesis: women&#39;s e-mail works better for past buyers of women&#39;s merchandise. The women&#39;s e-mail changed visit rate by +7.31 pp among customers who had bought women&#39;s merchandise and by +1.11 pp among those who had not: a difference of +6.20 pp (95% CI +4.95 to +7.46; p &lt;0.0001, Holm-adjusted across 6 pre-specified tests p &lt;0.0001). The data support the hypothesis.</p>
+    <p>None of the other 5 pre-specified interaction tests found a difference after Holm adjustment.</p>
+    <p>Mens E-Mail, customers ranked by a cross-fitted uplift model: observed uplift was +8.30 pp (95% CI +6.84 to +9.76) in the lowest predicted quintile and +10.12 pp (+8.47 to +11.78) in the highest, a gap of +1.83 pp.</p>
+    <p>Womens E-Mail, customers ranked by a cross-fitted uplift model: observed uplift was +2.46 pp (95% CI +1.03 to +3.89) in the lowest predicted quintile and +7.20 pp (+5.69 to +8.71) in the highest, a gap of +4.74 pp.</p>
+
+    <h3>Pre-specified interaction tests</h3>
+    <div class="scroll">
+    <table>
+      <thead>
+        <tr><th class="text">Question</th><th class="text">Arm</th><th>Effect in group A</th><th>Effect in group B</th>
+          <th>Difference (A − B)</th><th>95% CI</th><th>p</th><th>Holm p</th><th class="text">Result</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="text wrap">Women&#39;s e-mail works better for past buyers of women&#39;s merchandise<span class="sub">A: Bought women&#39;s merchandise · B: Did not buy women&#39;s merchandise</span></td>
+          <td class="text">Womens E-Mail</td><td>+7.31 pp</td><td>+1.11 pp</td>
+          <td>+6.20 pp</td>
+          <td>+4.95 pp to +7.46 pp</td>
+          <td>&lt;0.0001</td><td>&lt;0.0001</td>
+          <td class="text"><span class="verdict ">Effects differ</span></td></tr>
+        <tr><td class="text wrap">Men&#39;s e-mail works better for past buyers of men&#39;s merchandise<span class="sub">A: Bought men&#39;s merchandise · B: Did not buy men&#39;s merchandise</span></td>
+          <td class="text">Mens E-Mail</td><td>+8.16 pp</td><td>+7.06 pp</td>
+          <td>+1.10 pp</td>
+          <td>-0.23 pp to +2.42 pp</td>
+          <td>0.1039</td><td>0.5195</td>
+          <td class="text"><span class="verdict flat">No detectable difference</span></td></tr>
+        <tr><td class="text wrap">Women&#39;s e-mail effect differs for new customers<span class="sub">A: New customer in past year · B: Established customer</span></td>
+          <td class="text">Womens E-Mail</td><td>+5.04 pp</td><td>+4.01 pp</td>
+          <td>+1.03 pp</td>
+          <td>-0.24 pp to +2.29 pp</td>
+          <td>0.1108</td><td>0.5195</td>
+          <td class="text"><span class="verdict flat">No detectable difference</span></td></tr>
+        <tr><td class="text wrap">Men&#39;s e-mail effect differs for new customers<span class="sub">A: New customer in past year · B: Established customer</span></td>
+          <td class="text">Mens E-Mail</td><td>+7.53 pp</td><td>+7.78 pp</td>
+          <td>-0.25 pp</td>
+          <td>-1.58 pp to +1.07 pp</td>
+          <td>0.7082</td><td>1.0000</td>
+          <td class="text"><span class="verdict flat">No detectable difference</span></td></tr>
+        <tr><td class="text wrap">Women&#39;s e-mail effect differs between web and phone buyers<span class="sub">A: Purchased via web · B: Purchased via phone</span></td>
+          <td class="text">Womens E-Mail</td><td>+4.57 pp</td><td>+4.46 pp</td>
+          <td>+0.10 pp</td>
+          <td>-1.23 pp to +1.44 pp</td>
+          <td>0.8780</td><td>1.0000</td>
+          <td class="text"><span class="verdict flat">No detectable difference</span></td></tr>
+        <tr><td class="text wrap">Men&#39;s e-mail effect differs between web and phone buyers<span class="sub">A: Purchased via web · B: Purchased via phone</span></td>
+          <td class="text">Mens E-Mail</td><td>+7.56 pp</td><td>+7.56 pp</td>
+          <td>-0.00 pp</td>
+          <td>-1.40 pp to +1.40 pp</td>
+          <td>0.9954</td><td>1.0000</td>
+          <td class="text"><span class="verdict flat">No detectable difference</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Effect on visit rate within each segment</h3>
+    <figure>
+      <div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1036 630" width="1036" height="630" role="img" aria-label="Change in percentage points: point estimates with confidence intervals" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12.5"><line x1="346.0" x2="346.0" y1="14" y2="584" stroke="#1b1f24" stroke-width="1.2"/><text x="346.0" y="600" text-anchor="middle" fill="#57606a">0</text><line x1="419.3" x2="419.3" y1="14" y2="584" stroke="#d8dde3" stroke-width="1"/><text x="419.3" y="600" text-anchor="middle" fill="#57606a">+2 pp</text><line x1="492.7" x2="492.7" y1="14" y2="584" stroke="#d8dde3" stroke-width="1"/><text x="492.7" y="600" text-anchor="middle" fill="#57606a">+4 pp</text><line x1="566.0" x2="566.0" y1="14" y2="584" stroke="#d8dde3" stroke-width="1"/><text x="566.0" y="600" text-anchor="middle" fill="#57606a">+6 pp</text><line x1="639.3" x2="639.3" y1="14" y2="584" stroke="#d8dde3" stroke-width="1"/><text x="639.3" y="600" text-anchor="middle" fill="#57606a">+8 pp</text><line x1="712.7" x2="712.7" y1="14" y2="584" stroke="#d8dde3" stroke-width="1"/><text x="712.7" y="600" text-anchor="middle" fill="#57606a">+10 pp</text><line x1="786.0" x2="786.0" y1="14" y2="584" stroke="#d8dde3" stroke-width="1"/><text x="786.0" y="600" text-anchor="middle" fill="#57606a">+12 pp</text><text x="566.0" y="620" text-anchor="middle" fill="#57606a">Change in percentage points</text><text x="0" y="33.0" fill="#1b1f24"><tspan font-weight="600">Bought women&#39;s merchandise</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="615.2" x2="682.3" y1="29.0" y2="29.0" stroke="#1d4f7c" stroke-width="2"/><line x1="615.2" x2="615.2" y1="25.0" y2="33.0" stroke="#1d4f7c" stroke-width="2"/><line x1="682.3" x2="682.3" y1="25.0" y2="33.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="648.7" cy="29.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="33.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+8.26 pp  (+7.34 to +9.17)</text><text x="0" y="63.0" fill="#1b1f24"><tspan font-weight="600">Bought women&#39;s merchandise</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="580.9" x2="647.2" y1="59.0" y2="59.0" stroke="#1d4f7c" stroke-width="2"/><line x1="580.9" x2="580.9" y1="55.0" y2="63.0" stroke="#1d4f7c" stroke-width="2"/><line x1="647.2" x2="647.2" y1="55.0" y2="63.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="614.1" cy="59.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="63.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+7.31 pp  (+6.41 to +8.22)</text><text x="0" y="93.0" fill="#1b1f24"><tspan font-weight="600">Did not buy women&#39;s merchandise</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="564.4" x2="634.8" y1="89.0" y2="89.0" stroke="#1d4f7c" stroke-width="2"/><line x1="564.4" x2="564.4" y1="85.0" y2="93.0" stroke="#1d4f7c" stroke-width="2"/><line x1="634.8" x2="634.8" y1="85.0" y2="93.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="599.6" cy="89.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="93.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+6.92 pp  (+5.96 to +7.88)</text><text x="0" y="123.0" fill="#1b1f24"><tspan font-weight="600">Did not buy women&#39;s merchandise</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="354.8" x2="418.4" y1="119.0" y2="119.0" stroke="#1d4f7c" stroke-width="2"/><line x1="354.8" x2="354.8" y1="115.0" y2="123.0" stroke="#1d4f7c" stroke-width="2"/><line x1="418.4" x2="418.4" y1="115.0" y2="123.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="386.6" cy="119.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="123.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+1.11 pp  (+0.24 to +1.97)</text><text x="0" y="163.0" fill="#1b1f24"><tspan font-weight="600">Bought men&#39;s merchandise</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="611.3" x2="678.8" y1="159.0" y2="159.0" stroke="#1d4f7c" stroke-width="2"/><line x1="611.3" x2="611.3" y1="155.0" y2="163.0" stroke="#1d4f7c" stroke-width="2"/><line x1="678.8" x2="678.8" y1="155.0" y2="163.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="645.1" cy="159.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="163.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+8.16 pp  (+7.24 to +9.08)</text><text x="0" y="193.0" fill="#1b1f24"><tspan font-weight="600">Bought men&#39;s merchandise</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="394.7" x2="456.8" y1="189.0" y2="189.0" stroke="#1d4f7c" stroke-width="2"/><line x1="394.7" x2="394.7" y1="185.0" y2="193.0" stroke="#1d4f7c" stroke-width="2"/><line x1="456.8" x2="456.8" y1="185.0" y2="193.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="425.8" cy="189.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="193.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+2.18 pp  (+1.33 to +3.02)</text><text x="0" y="223.0" fill="#1b1f24"><tspan font-weight="600">Did not buy men&#39;s merchandise</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="569.9" x2="639.7" y1="219.0" y2="219.0" stroke="#1d4f7c" stroke-width="2"/><line x1="569.9" x2="569.9" y1="215.0" y2="223.0" stroke="#1d4f7c" stroke-width="2"/><line x1="639.7" x2="639.7" y1="215.0" y2="223.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="604.8" cy="219.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="223.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+7.06 pp  (+6.11 to +8.01)</text><text x="0" y="253.0" fill="#1b1f24"><tspan font-weight="600">Did not buy men&#39;s merchandise</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="582.3" x2="652.3" y1="249.0" y2="249.0" stroke="#1d4f7c" stroke-width="2"/><line x1="582.3" x2="582.3" y1="245.0" y2="253.0" stroke="#1d4f7c" stroke-width="2"/><line x1="652.3" x2="652.3" y1="245.0" y2="253.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="617.3" cy="249.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="253.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+7.40 pp  (+6.44 to +8.35)</text><text x="0" y="293.0" fill="#1b1f24"><tspan font-weight="600">New customer in past year</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="590.8" x2="653.4" y1="289.0" y2="289.0" stroke="#1d4f7c" stroke-width="2"/><line x1="590.8" x2="590.8" y1="285.0" y2="293.0" stroke="#1d4f7c" stroke-width="2"/><line x1="653.4" x2="653.4" y1="285.0" y2="293.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="622.1" cy="289.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="293.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+7.53 pp  (+6.68 to +8.38)</text><text x="0" y="323.0" fill="#1b1f24"><tspan font-weight="600">New customer in past year</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="501.0" x2="560.7" y1="319.0" y2="319.0" stroke="#1d4f7c" stroke-width="2"/><line x1="501.0" x2="501.0" y1="315.0" y2="323.0" stroke="#1d4f7c" stroke-width="2"/><line x1="560.7" x2="560.7" y1="315.0" y2="323.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="530.9" cy="319.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="323.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+5.04 pp  (+4.23 to +5.86)</text><text x="0" y="353.0" fill="#1b1f24"><tspan font-weight="600">Established customer</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="594.3" x2="668.5" y1="349.0" y2="349.0" stroke="#1d4f7c" stroke-width="2"/><line x1="594.3" x2="594.3" y1="345.0" y2="353.0" stroke="#1d4f7c" stroke-width="2"/><line x1="668.5" x2="668.5" y1="345.0" y2="353.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="631.4" cy="349.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="353.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+7.78 pp  (+6.77 to +8.79)</text><text x="0" y="383.0" fill="#1b1f24"><tspan font-weight="600">Established customer</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="457.6" x2="528.6" y1="379.0" y2="379.0" stroke="#1d4f7c" stroke-width="2"/><line x1="457.6" x2="457.6" y1="375.0" y2="383.0" stroke="#1d4f7c" stroke-width="2"/><line x1="528.6" x2="528.6" y1="375.0" y2="383.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="493.1" cy="379.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="383.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+4.01 pp  (+3.04 to +4.98)</text><text x="0" y="423.0" fill="#1b1f24"><tspan font-weight="600">Purchased via web</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="585.3" x2="660.9" y1="419.0" y2="419.0" stroke="#1d4f7c" stroke-width="2"/><line x1="585.3" x2="585.3" y1="415.0" y2="423.0" stroke="#1d4f7c" stroke-width="2"/><line x1="660.9" x2="660.9" y1="415.0" y2="423.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="623.1" cy="419.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="423.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+7.56 pp  (+6.53 to +8.59)</text><text x="0" y="453.0" fill="#1b1f24"><tspan font-weight="600">Purchased via web</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="476.9" x2="550.0" y1="449.0" y2="449.0" stroke="#1d4f7c" stroke-width="2"/><line x1="476.9" x2="476.9" y1="445.0" y2="453.0" stroke="#1d4f7c" stroke-width="2"/><line x1="550.0" x2="550.0" y1="445.0" y2="453.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="513.5" cy="449.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="453.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+4.57 pp  (+3.57 to +5.56)</text><text x="0" y="483.0" fill="#1b1f24"><tspan font-weight="600">Purchased via phone</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="588.5" x2="657.9" y1="479.0" y2="479.0" stroke="#1d4f7c" stroke-width="2"/><line x1="588.5" x2="588.5" y1="475.0" y2="483.0" stroke="#1d4f7c" stroke-width="2"/><line x1="657.9" x2="657.9" y1="475.0" y2="483.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="623.2" cy="479.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="483.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+7.56 pp  (+6.61 to +8.51)</text><text x="0" y="513.0" fill="#1b1f24"><tspan font-weight="600">Purchased via phone</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="477.0" x2="542.3" y1="509.0" y2="509.0" stroke="#1d4f7c" stroke-width="2"/><line x1="477.0" x2="477.0" y1="505.0" y2="513.0" stroke="#1d4f7c" stroke-width="2"/><line x1="542.3" x2="542.3" y1="505.0" y2="513.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="509.6" cy="509.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="513.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+4.46 pp  (+3.57 to +5.35)</text><text x="0" y="543.0" fill="#1b1f24"><tspan font-weight="600">Purchased via both</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Mens E-Mail</tspan></text><line x1="575.5" x2="724.7" y1="539.0" y2="539.0" stroke="#1d4f7c" stroke-width="2"/><line x1="575.5" x2="575.5" y1="535.0" y2="543.0" stroke="#1d4f7c" stroke-width="2"/><line x1="724.7" x2="724.7" y1="535.0" y2="543.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="650.1" cy="539.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="543.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+8.29 pp  (+6.26 to +10.33)</text><text x="0" y="573.0" fill="#1b1f24"><tspan font-weight="600">Purchased via both</tspan><tspan fill="#57606a"> · </tspan><tspan fill="#57606a">Womens E-Mail</tspan></text><line x1="447.1" x2="590.3" y1="569.0" y2="569.0" stroke="#1d4f7c" stroke-width="2"/><line x1="447.1" x2="447.1" y1="565.0" y2="573.0" stroke="#1d4f7c" stroke-width="2"/><line x1="590.3" x2="590.3" y1="565.0" y2="573.0" stroke="#1d4f7c" stroke-width="2"/><circle cx="518.7" cy="569.0" r="4.5" stroke="#1d4f7c" stroke-width="2" fill="#1d4f7c"/><text x="802" y="573.0" fill="#1b1f24" style="font-variant-numeric: tabular-nums">+4.71 pp  (+2.76 to +6.66)</text></svg></div>
+      <figcaption>Absolute change in visit rate against No E-Mail within each segment, in percentage points,
+        with unadjusted 95% Welch intervals. Segment intervals are descriptive; the interaction tests above are the inference.</figcaption>
+    </figure>
+
+    <h3>Model-ranked customers: predicted against observed uplift</h3>
+    <div class="scroll">
+    <table>
+      <caption>T-learner: one LightGBM classifier per arm, 5-fold cross-fitted so each customer is scored by models that never saw them. Customers in each e-mail-versus-control pair are split into quintiles of predicted uplift (1 = lowest); observed uplift is the Welch difference in visit rate within the quintile.</caption>
+      <thead>
+        <tr><th class="text">Arm</th><th>Quintile of predicted uplift</th><th>Customers</th><th>Mean predicted uplift</th>
+          <th>Observed uplift</th><th>95% CI</th></tr>
+      </thead>
+      <tbody>
+        <tr class="group"><td class="text">Mens E-Mail</td>
+          <td>1</td><td>8,523</td>
+          <td>+3.75 pp</td><td>+8.30 pp</td>
+          <td>+6.84 pp to +9.76 pp</td></tr>
+        <tr><td class="text"></td>
+          <td>2</td><td>8,523</td>
+          <td>+5.78 pp</td><td>+6.27 pp</td>
+          <td>+4.92 pp to +7.62 pp</td></tr>
+        <tr><td class="text"></td>
+          <td>3</td><td>8,522</td>
+          <td>+7.06 pp</td><td>+7.44 pp</td>
+          <td>+6.01 pp to +8.86 pp</td></tr>
+        <tr><td class="text"></td>
+          <td>4</td><td>8,523</td>
+          <td>+8.68 pp</td><td>+6.05 pp</td>
+          <td>+4.55 pp to +7.55 pp</td></tr>
+        <tr><td class="text"></td>
+          <td>5</td><td>8,522</td>
+          <td>+12.75 pp</td><td>+10.12 pp</td>
+          <td>+8.47 pp to +11.78 pp</td></tr>
+        <tr class="group"><td class="text">Womens E-Mail</td>
+          <td>1</td><td>8,539</td>
+          <td>-0.99 pp</td><td>+2.46 pp</td>
+          <td>+1.03 pp to +3.89 pp</td></tr>
+        <tr><td class="text"></td>
+          <td>2</td><td>8,539</td>
+          <td>+1.87 pp</td><td>+0.74 pp</td>
+          <td>-0.55 pp to +2.02 pp</td></tr>
+        <tr><td class="text"></td>
+          <td>3</td><td>8,538</td>
+          <td>+4.43 pp</td><td>+4.01 pp</td>
+          <td>+2.60 pp to +5.43 pp</td></tr>
+        <tr><td class="text"></td>
+          <td>4</td><td>8,539</td>
+          <td>+7.13 pp</td><td>+8.09 pp</td>
+          <td>+6.67 pp to +9.51 pp</td></tr>
+        <tr><td class="text"></td>
+          <td>5</td><td>8,538</td>
+          <td>+10.29 pp</td><td>+7.20 pp</td>
+          <td>+5.69 pp to +8.71 pp</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="method">
+    <h2>How these numbers were produced</h2>
+    <ul class="rules">
+      <li>Intervals are two-sided 95% normal-approximation intervals for treatment minus control; relative lifts use the delta method.</li>
+      <li>Sample ratio mismatch is flagged when the chi-square p-value against the designed split is below 0.001.</li>
+      <li>Metrics with pre-specified covariates are judged on the CUPED-adjusted estimate; the unadjusted estimate is shown next to it. Variance reduction is measured on this data, not assumed.</li>
+      <li>CUPED is only unbiased when the covariate is balanced across arms. Each covariate is tested between every treatment arm and control; if a pre-specified one differs (p below 0.001) the metric is judged on its unadjusted estimate instead.</li>
+      <li>Ratio metrics are ratios of per-unit sums; their standard errors use the delta method with the unit as the independent observation.</li>
+      <li>Primary family (2 comparisons): Holm-adjusted p-values.</li>
+      <li>Secondary family (8 comparisons): Benjamini-Hochberg-adjusted p-values.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <dl>
+      <dt>Spec</dt><dd>hillstrom</dd>
+      <dt>Data rows</dt><dd>64,000 (one per customer_id)</dd>
+      <dt>Generated</dt><dd>2026-12-15 04:31 UTC</dd>
+<dt>Dataset</dt><dd>Kevin Hillstrom (2008), The MineThatData E-Mail Analytics And Data Mining Challenge, MineThatData blog. Publicly released for analysis; not redistributed here.</dd>    </dl>
+  </footer>
+</main>
+</body>
+</html>
