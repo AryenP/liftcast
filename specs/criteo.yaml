@@ -1,0 +1,52 @@
+# Criteo Uplift v2.1: advertising treatment against a held-out control, 13,979,592 users.
+# Analyse with:  liftcast analyze specs/criteo.yaml --out reports/
+name: criteo
+description: >-
+  An incrementality test in which a random 85% of users were eligible to be shown advertising
+  and 15% were held out. Outcomes are whether the user visited and whether they converted.
+hypothesis: >-
+  Being eligible for advertising increases the share of users who visit the advertiser's site.
+
+source:
+  table: criteo
+  parquet: parquet/criteo.parquet  # relative to the data root (LIFTCAST_DATA, default ~/data/liftcast)
+  grain: unit
+  citation: >-
+    Diemert, Betlei, Renaudin and Amini (2018), A Large Scale Benchmark for Uplift Modeling,
+    AdKDD 2018. Criteo Uplift Prediction Dataset v2.1, CC BY-NC-SA 4.0.
+
+unit: user_id
+arm_column: treatment
+arms:
+  - {name: Treatment, value: 1, weight: 0.85}
+  - {name: Control, value: 0, weight: 0.15, control: true}
+
+alpha: 0.05
+
+# Anonymised pre-treatment features. f9 (for visit) and f4 (for conversion) are the single
+# features with the highest squared correlation with each outcome on the train buckets.
+covariates:
+  f9: f9
+  f4: f4
+
+metrics:
+  primary:
+    - name: visit
+      label: Visit rate
+      kind: mean
+      expression: visit
+      format: percent
+      covariates: [f9]
+  secondary:
+    - name: conversion
+      label: Conversion rate
+      kind: mean
+      expression: conversion
+      format: percent
+      covariates: [f4]
+    - name: conversion_per_visit
+      label: Conversion per visit
+      kind: ratio
+      numerator: conversion
+      denominator: visit
+      format: percent

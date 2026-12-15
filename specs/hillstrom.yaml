@@ -1,0 +1,67 @@
+# Hillstrom MineThatData e-mail experiment (2008): two e-mail campaigns against a no-e-mail control.
+# Analyse with:  liftcast analyze specs/hillstrom.yaml --out reports/
+name: hillstrom
+description: >-
+  Two e-mail campaigns, one featuring men's merchandise and one featuring women's merchandise,
+  each sent to a random third of 64,000 customers who had purchased in the previous twelve
+  months; the remaining third received no e-mail. Outcomes cover the two weeks after the send.
+hypothesis: >-
+  Receiving either e-mail increases the share of customers who visit the website within two
+  weeks, compared with receiving no e-mail.
+
+source:
+  table: hillstrom
+  parquet: parquet/hillstrom.parquet  # relative to the data root (LIFTCAST_DATA, default ~/data/liftcast)
+  grain: unit
+  citation: >-
+    Kevin Hillstrom (2008), The MineThatData E-Mail Analytics And Data Mining Challenge,
+    MineThatData blog. Publicly released for analysis; not redistributed here.
+
+unit: customer_id
+arm_column: segment
+arms:
+  - {name: Mens E-Mail, weight: 1}
+  - {name: Womens E-Mail, weight: 1}
+  - {name: No E-Mail, weight: 1, control: true}
+
+alpha: 0.05
+
+# Pre-period covariates: all measured before the e-mail was sent.
+covariates:
+  history: history   # dollars spent in the previous twelve months
+  recency: recency   # months since last purchase
+  mens: mens         # bought men's merchandise in the previous twelve months
+  womens: womens     # bought women's merchandise in the previous twelve months
+  newbie: newbie     # became a customer in the previous twelve months
+
+metrics:
+  primary:
+    - name: visit
+      label: Visit rate
+      kind: mean
+      expression: visit
+      format: percent
+  secondary:
+    - name: conversion
+      label: Conversion rate
+      kind: mean
+      expression: conversion
+      format: percent
+    - name: spend
+      label: Spend per customer
+      kind: mean
+      expression: spend
+      covariates: [history]
+      sensitivity_covariates:
+        five_covariates: [history, recency, mens, womens, newbie]
+    - name: spend_per_visitor
+      label: Spend per visitor
+      kind: ratio
+      numerator: spend
+      denominator: visit
+    - name: conversion_per_visit
+      label: Conversion per visit
+      kind: ratio
+      numerator: conversion
+      denominator: visit
+      format: percent
