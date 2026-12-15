@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
@@ -84,6 +83,8 @@ def direct_window_forecast(panel: Panel, start: int, seed: int = 0) -> Array:
     assert max(o + WINDOW_LENGTH - 1 for o in origins) < start, "training target overlaps the window"
     x_train = pd.concat([origin_features(panel, o) for o in origins], ignore_index=True)
     y_train = np.concatenate([panel.sales[:, o - 1 : o - 1 + WINDOW_LENGTH].sum(axis=1) for o in origins])
+    import lightgbm as lgb  # lazy: keeps LightGBM out of processes that only need the window dates
+
     model = lgb.LGBMRegressor(
         objective="tweedie", tweedie_variance_power=1.2, n_estimators=400, learning_rate=0.05,
         num_leaves=63, min_child_samples=50, subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
