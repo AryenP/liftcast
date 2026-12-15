@@ -133,7 +133,9 @@ def main() -> None:
     parser.add_argument("--runs", type=int, default=10_000)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--only", nargs="*", help="cell names to run (default: all)")
-    parser.add_argument("--seed-start", type=int, default=0, help="first seed; use a disjoint range to confirm")
+    parser.add_argument(
+        "--seed-start", type=int, default=0, help="first seed; use a disjoint range to confirm"
+    )
     args = parser.parse_args()
     cache = DATA_ROOT / "cache" / "aa_pvalues"
     cache.mkdir(parents=True, exist_ok=True)
