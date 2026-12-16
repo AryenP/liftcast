@@ -97,11 +97,22 @@ and the errors partly cancel. That's my reading of why the blend won the backtes
 non-recursive model already scored 0.330 at the total level, and the recursive model's extra 12%
 pushed the blend to 0.498 there.
 
-My guess at the cause: a fed-back forecast is a mean, so it's never exactly zero. For an item
-that sells on a third of days, the lag features and the "days with a sale in the last 28" feature
-start describing an item that sells every day. I haven't tested that. A fix would have to be
-judged on the backtests, and any new evaluation score would be a second look at the window,
-logged and flagged as one.
+My first guess at the cause was that a fed-back forecast is a mean, so it's never exactly zero,
+and for an item that sells on a third of days the "days with a sale in the last 28" feature
+starts describing an item that sells every day. I tested that on the backtests only. Removing
+the feature changed nothing: days 2-28 still came in 12% above the non-recursive total, and the
+WRMSSE went from 0.727 to 0.743. Changing what gets fed back did. With the same fitted model, so
+day 1 is bit-identical, rounding the fed-back forecast to a whole number cut the days-2-28 excess
+from 11.5% to 4.8%, and feeding back a Poisson draw with the forecast as its mean cut it to 6.9%
+and gave the best single-model backtest mean of the lot, 0.633 against 0.641 for the
+non-recursive model. The dormant items behave as I guessed: items with no sale in the prior 28
+days run at 1.52 times actual under mean feedback and 0.64 under Poisson feedback. But those
+items carry 2% of sales. Items that sell on 21 or more of the 28 days carry 61%, sit 9% above the
+non-recursive total under every feedback except Poisson, and rounding does nothing to them
+because their fed-back means are above 0.5. So the mechanism is feeding a smooth mean into a
+model trained on noisy sales, and the zeros are the visible corner of it. None of the variants
+has been scored on the evaluation window. That would be a second look, and the selection record
+in `results/m5_selection.json` is where any second look gets written down before it happens.
 
 I also don't have a selection rule I'd have written in advance that avoids this. Taking the worst
 backtest instead of the mean still picks the blend: 0.653 against 0.741 for the non-recursive

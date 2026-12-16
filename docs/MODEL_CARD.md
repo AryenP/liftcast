@@ -129,10 +129,11 @@ and these per-series hit counts are illustrations, not calibration evidence.
 - **Recursive feedback.** The recursive component feeds its own forecasts back as lags. Its total
   differs from the non-recursive component's by 5% or less on the first day and runs 7-14%
   higher on days 2-28, in every backtest and on the evaluation window. On the evaluation window
-  that took the component to 0.878 WRMSSE and the blend to 0.667. The cause is not established.
-  One candidate: a fed-back forecast is never exactly zero, so the zero-sale features of
-  intermittent items drift towards an item that sells every day. See
-  [WRITEUP-m5.md](WRITEUP-m5.md).
+  that took the component to 0.878 WRMSSE and the blend to 0.667. On the backtests, feeding back
+  a Poisson draw instead of the mean (same fitted model) cuts the days-2-28 excess from 11.5% to
+  6.9%, and removing the non-zero-day count feature changes nothing, so the cause is the smooth
+  fed-back mean itself rather than one feature. The blend scored on the evaluation window uses
+  mean feedback. See [WRITEUP-m5.md](WRITEUP-m5.md).
 - **New items.** Lag features need up to 56 days of sales history and are missing before that.
   Forecasts for new items were not evaluated separately.
 - **Intermittent demand.** For items that sell a few units a month, a point forecast is a
