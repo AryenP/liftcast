@@ -215,6 +215,7 @@ publisher.
 | Hillstrom MineThatData e-mail challenge (2008) | Scorecard, heterogeneous effects | Public release, attribution |
 | [ASOS Digital Experiments Dataset](https://osf.io/64jsb/) (Liu et al., NeurIPS 2021) | Sequential-test replay | CC BY 4.0 |
 | [Upworthy Research Archive](https://upworthy.natematias.com/) (Matias et al., Scientific Data 2021) | Winner's curse, empirical Bayes | CC BY 4.0 |
+| [Online Retail II](https://doi.org/10.24432/C5CG6D) (Chen, UCI dataset 502, 2019) | Second experiment-unit panel (customers) | CC BY 4.0 |
 
 Model and dataset licences are listed in full in [NOTICE](NOTICE).
 

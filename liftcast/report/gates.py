@@ -148,12 +148,24 @@ def build(results: pd.DataFrame) -> None:
 
     g8 = _json("p5_g8.json")
     if g8:
-        bad = [f"{r['estimator']} ({r['design']})" for r in g8 if not r["pass"]]
-        cov = [r["coverage"] for r in g8]
-        fpr = [r["fpr"] for r in g8]
-        rows.append(("G8", "Bridge estimators: coverage and FPR inside the Monte Carlo band", "pass" if not bad else "FAIL",
-                     f"coverage {100 * min(cov):.2f}–{100 * max(cov):.2f}%, FPR {100 * min(fpr):.2f}–{100 * max(fpr):.2f}% over "
-                     f"{g8[0]['runs']:,} runs" + (f"; outside: {', '.join(bad)}" if bad else "")))  # fmt: skip
+        # Panel A (M5 item-stores) always; Panel B (online-retail customers) when its rows exist.
+        panels = [("Panel A", g8)]
+        g8b = _json("p5b_g8.json")
+        if g8b:
+            panels.append(("Panel B", g8b))
+        parts, failed = [], False
+        for label, panel in panels:
+            bad = [f"{r['estimator']} ({r['design']})" for r in panel if not r["pass"]]
+            cov = [r["coverage"] for r in panel]
+            fpr = [r["fpr"] for r in panel]
+            runs = sorted({int(r["runs"]) for r in panel})
+            run_text = f"{runs[0]:,}" if len(runs) == 1 else f"{runs[0]:,}–{runs[-1]:,}"
+            failed = failed or bool(bad)
+            parts.append(f"{label}: coverage {100 * min(cov):.2f}–{100 * max(cov):.2f}%, "
+                         f"FPR {100 * min(fpr):.2f}–{100 * max(fpr):.2f}% over {run_text} runs"
+                         + (f", outside the band: {', '.join(bad)}" if bad else ", all inside the band"))  # fmt: skip
+        rows.append(("G8", "Bridge estimators: coverage and FPR inside the Monte Carlo band",
+                     "FAIL" if failed else "pass", "; ".join(parts)))  # fmt: skip
 
     g9 = (
         results[results.estimator_or_model.eq("g9_parity")]
