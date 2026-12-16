@@ -171,7 +171,7 @@ the whole path (spec, SQL scan, estimators, HTML) is timed in
 | G7 | Sequential boundaries match published values; valid methods keep FPR ≤ 5.56% | pass | 10 boundaries within 5e-4 of Jennison & Turnbull; FPR 0.0105–0.0485 |
 | G8 | Bridge estimators: coverage and FPR inside the Monte Carlo band | pass | coverage 94.96–95.78%, FPR 4.21–5.04% over 30,000 runs |
 | G9 | Qini and AUUC match scikit-uplift | pass | largest relative difference 0.0e+00 on 200,000 Criteo rows with a heavily tied score (tolerance 1e-6) |
-| G10 | Forecast interval coverage is measured, not assumed | pass | LGBM_blend (chosen on backtests), item-store level, split-conformal calibrated on BT1-4, measured on the evaluation window: nominal 50% → 49.8%, nominal 80% → 79.8%, nominal 95% → 95.0% |
+| G10 | Forecast interval coverage is measured, not assumed | pass | item-store level, split-conformal calibrated on BT1-4, measured on the evaluation window. LGBM_blend (chosen in round 1): nominal 50% → 49.8%, nominal 80% → 79.8%, nominal 95% → 95.0% |
 | G11 | Preregistration committed before the confirmatory data is read | pass | registered in commit 39cc6f6 (2026-12-15 04:53 UTC); confirmatory results recorded 05:00 UTC; the loader refuses the file until the commit is on origin/main |
 | G12 | Every backend returns the same p-values for the same assignments | pass | 6 backends vs NumPy on 11.9M users; largest relative difference 0.0e+00 |
 <!-- END gates -->

@@ -20,27 +20,36 @@ def _json(name: str):
 
 
 def _g10(results: pd.DataFrame) -> tuple[str, str, str, str]:
-    """Measured interval coverage of the model selected on the backtests."""
+    """Measured interval coverage of the model(s) selected on the backtests.
+
+    The chosen model of each selection round comes from ``results/m5_selection.json``, the
+    committed record, never from the minimum over whatever row files exist.
+    """
     what = "Forecast interval coverage is measured, not assumed"
     p2 = results[results.phase == "P2"]
     cover = p2[p2.metric.str.startswith("coverage_") & p2.window.eq("eval")]
     if cover.empty:
         return ("G10", what, NOT_RUN, "no model has been scored on the evaluation window")
-    means = p2[(p2.metric == "wrmsse") & p2.window.eq("mean_BT1-4")].set_index("estimator_or_model").value
-    chosen = means.idxmin()  # the selection rule: lowest mean WRMSSE over BT1-BT4
-    mine = cover[cover.estimator_or_model == chosen].sort_values("metric")
-    if mine.empty:
-        return (
-            "G10",
-            what,
-            NOT_RUN,
-            f"{chosen}, the model chosen on backtests, is not scored on the evaluation window",
+    selection = json.loads((RESULTS / "m5_selection.json").read_text())
+    parts, missing = [], []
+    for rnd in selection["rounds"]:
+        chosen = rnd["chosen"]
+        mine = cover[cover.estimator_or_model == chosen].sort_values("metric")
+        if mine.empty:
+            missing.append(f"{chosen} (round {rnd['round']})")
+            continue
+        levels = ", ".join(
+            f"nominal {m.split('_')[1]}% → {100 * v:.1f}%"
+            for m, v in zip(mine.metric, mine.value, strict=True)
         )
-    levels = ", ".join(
-        f"nominal {m.split('_')[1]}% → {100 * v:.1f}%" for m, v in zip(mine.metric, mine.value, strict=True)
-    )
-    return ("G10", what, "pass", f"{chosen} (chosen on backtests), item-store level, split-conformal calibrated "
-            f"on BT1-4, measured on the evaluation window: {levels}")  # fmt: skip
+        parts.append(f"{chosen} (chosen in round {rnd['round']}): {levels}")
+    if not parts:
+        return ("G10", what, NOT_RUN, f"{'; '.join(missing)} not scored on the evaluation window")
+    evidence = ("item-store level, split-conformal calibrated on BT1-4, measured on the evaluation window. "
+                + "; ".join(parts))  # fmt: skip
+    if missing:
+        evidence += f". Not yet scored on the evaluation window: {', '.join(missing)}"
+    return ("G10", what, "pass", evidence)
 
 
 def _g11(results: pd.DataFrame) -> tuple[str, str, str, str]:
