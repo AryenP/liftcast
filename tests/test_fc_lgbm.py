@@ -9,14 +9,20 @@ import pytest
 
 from liftcast.data.m5 import Panel
 from liftcast.fc.lgbm import (
+    FEEDBACK_MODES,
     KNOWN_FEATURES,
     LgbmConfig,
+    fed_back,
     first_sale_day,
+    fit,
     known_features,
     lgbm_forecast,
+    predict,
     sales_features,
     training_matrix,
 )
+from liftcast.fc.models.lgbm_variants import RECURSIVE, SPECS
+from liftcast.fc.registry import LGBM_RECURSIVE, MODELS
 from liftcast.fc.synthetic import make_panel
 
 NONREC = LgbmConfig(strategy="nonrecursive", lags=(28, 35), roll_windows=(7, 28))
@@ -122,3 +128,131 @@ def test_forecast_ignores_everything_after_the_origin(cfg: LgbmConfig) -> None:
     forecast = lgbm_forecast(panel.truncate(112), 28, small)
     assert forecast.shape == (6, 28) and (forecast >= 0).all()
     assert (forecast[4] == 0).all() and forecast[:4].mean() == pytest.approx(3.0, abs=1.5)
+
+
+# --- feedback variants of the recursive strategy -------------------------------------------------
+
+VARIANT_CHANGE = {
+    "LGBM_rec_round": ("feedback", "round"),
+    "LGBM_rec_zero_lt_half": ("feedback", "zero_lt_half"),
+    "LGBM_rec_no_nonzero_feat": ("drop_features", ("rnonzero_28",)),
+    "LGBM_rec_sample": ("feedback", "sample"),
+}
+
+
+def test_registered_lgbm_hashes_are_unchanged_by_the_later_fields() -> None:
+    """The cached LGBM_rec and LGBM_nonrec backtests carry these hashes; new fields at their
+    defaults must stay out of the hashed configuration."""
+    assert MODELS["LGBM_rec"].config_hash == "3cb20c49b2"
+    assert MODELS["LGBM_nonrec"].config_hash == "d66abcd109"
+    assert MODELS["LGBM_blend"].config_hash == "c4955678aa"
+    assert not {"feedback", "drop_features"} & set(MODELS["LGBM_rec"].config)
+    assert LgbmConfig(strategy="recursive", feedback="round").as_dict()["feedback"] == "round"
+
+
+def test_each_variant_is_lgbm_rec_with_one_change() -> None:
+    assert RECURSIVE == LGBM_RECURSIVE
+    assert set(SPECS) == set(VARIANT_CHANGE)
+    base = MODELS["LGBM_rec"].config
+    for name, (field, value) in VARIANT_CHANGE.items():
+        spec = MODELS[name]
+        assert spec is SPECS[name] and spec.description and spec.config_hash != MODELS["LGBM_rec"].config_hash
+        config = dict(spec.config)
+        assert config.pop(field) == value
+        assert config == base
+
+
+def test_config_rejects_bad_feedback_and_unknown_dropped_features() -> None:
+    with pytest.raises(ValueError, match="unknown feedback"):
+        LgbmConfig(strategy="recursive", feedback="median")
+    with pytest.raises(ValueError, match="recursive strategy only"):
+        replace(NONREC, feedback="round")
+    with pytest.raises(ValueError, match="unknown features"):
+        replace(REC, drop_features=("rnonzero_7",))
+
+
+def test_fed_back_values() -> None:
+    rng = np.random.default_rng(0)
+    means = np.array([0.2, 0.49, 0.5, 1.4, 2.6])
+    assert fed_back(means, "mean", rng) is means
+    np.testing.assert_array_equal(fed_back(means, "round", rng), [0.0, 0.0, 0.0, 1.0, 3.0])
+    np.testing.assert_array_equal(fed_back(means, "zero_lt_half", rng), [0.0, 0.0, 0.5, 1.4, 2.6])
+    draws = fed_back(np.full(10_000, 1.4), "sample", np.random.default_rng(0))
+    assert draws.dtype == np.float64 and draws.min() >= 0 and np.array_equal(draws, np.rint(draws))
+    assert draws.mean() == pytest.approx(1.4, abs=0.05)  # standard error 0.012
+    np.testing.assert_array_equal(draws, fed_back(np.full(10_000, 1.4), "sample", np.random.default_rng(0)))
+    with pytest.raises(ValueError, match="unknown feedback"):
+        fed_back(means, "median", rng)
+
+
+def test_dropping_a_feature_removes_only_its_column() -> None:
+    panel = make_panel()
+    days = np.array([100, 120])
+    without = replace(REC, drop_features=("rnonzero_28",))
+    assert "rnonzero_28" not in without.feature_names
+    assert len(without.feature_names) == len(REC.feature_names) - 1
+    keep = [i for i, name in enumerate(REC.sales_feature_names) if name != "rnonzero_28"]
+    full = sales_features(panel.sales, days, REC)
+    np.testing.assert_array_equal(sales_features(panel.sales, days, without), full[:, :, keep])
+    x, _ = training_matrix(panel, replace(without, train_days=20))
+    assert x.shape[1] == len(without.feature_names)
+
+
+class _Stub:
+    """Stands in for a fitted booster: one constant per call, keeping a copy of every feature matrix
+    (``predict`` reuses the matrix in place, so the copy is needed)."""
+
+    def __init__(self, values: list[float]) -> None:
+        self.values, self.seen = values, []
+
+    def predict(self, x: np.ndarray) -> np.ndarray:
+        self.seen.append(x.copy())
+        return np.full(len(x), self.values[len(self.seen) - 1])
+
+
+EXPECTED_FEEDBACK = {
+    "mean": lambda v, rng: np.full(6, v),
+    "round": lambda v, rng: np.full(6, float(round(v))),
+    "zero_lt_half": lambda v, rng: np.full(6, 0.0 if v < 0.5 else v),
+    "sample": lambda v, rng: rng.poisson(np.full(6, v)).astype(float),
+}
+
+
+@pytest.mark.parametrize("feedback", FEEDBACK_MODES)
+def test_feedback_changes_only_what_enters_the_lag_buffer(feedback: str) -> None:
+    cfg = replace(REC, feedback=feedback)
+    panel = make_panel().truncate(112)
+    stub = _Stub([0.3, 0.7, 1.6])
+    forecast = predict(stub, panel, 3, cfg)
+    # The returned forecasts are the raw means in every mode.
+    np.testing.assert_array_equal(forecast, np.tile([0.3, 0.7, 1.6], (6, 1)))
+    rng = np.random.default_rng(cfg.seed)
+    fed = [EXPECTED_FEEDBACK[feedback](v, rng) for v in (0.3, 0.7)]
+    col = cfg.sales_feature_names.index
+    sales = panel.sales
+    # Day 1 sees real sales only: its lag_1 is day 112 whatever the mode.
+    np.testing.assert_array_equal(stub.seen[0][:, col("lag_1")], sales[:, 111])
+    # Day 2's lag_1 is day 1's fed-back forecast, day 3's is day 2's.
+    np.testing.assert_allclose(stub.seen[1][:, col("lag_1")], fed[0], rtol=1e-6)
+    np.testing.assert_allclose(stub.seen[2][:, col("lag_1")], fed[1], rtol=1e-6)
+    # Day 3's count of non-zero days covers days 87-114: 26 real days plus the two fed-back
+    # values, each counted only when it is above zero.
+    real = (sales[:, 86:112] > 0).sum(axis=1)
+    expected = (real + (fed[0] > 0) + (fed[1] > 0)) / 28
+    np.testing.assert_allclose(stub.seen[2][:, col("rnonzero_28")], expected, rtol=1e-6)
+
+
+def test_feedback_modes_agree_on_day_one_with_a_fitted_model() -> None:
+    small = replace(REC, train_days=80, n_rounds=5, num_leaves=4, min_data_in_leaf=5, max_bin=15)
+    panel = make_panel().truncate(112)
+    model = fit(*training_matrix(panel, small), small, threads=1)
+    forecasts = {mode: predict(model, panel, 28, replace(small, feedback=mode)) for mode in FEEDBACK_MODES}
+    for forecast in forecasts.values():
+        assert forecast.shape == (6, 28) and (forecast >= 0).all()
+        np.testing.assert_array_equal(forecast[:, 0], forecasts["mean"][:, 0])
+    # The non-recursive path does not read feedback at all: the field cannot even be set for it.
+    nonrec = replace(NONREC, train_days=80, n_rounds=5, num_leaves=4, min_data_in_leaf=5, max_bin=15)
+    assert predict(fit(*training_matrix(panel, nonrec), nonrec, threads=1), panel, 28, nonrec).shape == (
+        6,
+        28,
+    )

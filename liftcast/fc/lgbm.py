@@ -6,7 +6,11 @@ same feature code and differ only in the smallest sales lag they may use:
 * ``"nonrecursive"`` (``min_lag = 28``): every sales feature of day ``t`` uses sales up to
   ``t - 28`` only, so a single model forecasts the whole 28-day horizon directly from history.
 * ``"recursive"`` (``min_lag = 1``): features use sales up to ``t - 1``; the horizon is
-  forecast one day at a time and each day's forecast is fed back as if it were a sale.
+  forecast one day at a time and each day's forecast is fed back as if it were a sale. What is
+  fed back is set by ``feedback``: the Tweedie mean itself (``"mean"``, the default), the mean
+  rounded to a whole number (``"round"``), the mean with values below 0.5 set to zero
+  (``"zero_lt_half"``) or a Poisson draw with the mean as its rate (``"sample"``). The returned
+  forecast is the mean in every case; only the lag buffer differs.
 
 Leak safety is structural. :func:`sales_features` receives a sales matrix that ends at the
 forecast origin and raises if any requested day would need a later column, so a rolling
@@ -18,7 +22,7 @@ advance for the whole horizon and are used as known covariates; price statistics
 from __future__ import annotations
 
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -36,6 +40,11 @@ KNOWN_FEATURES = [
     *STATIC_COLS, "wday", "month", "mday", "week", *EVENT_COLS, "snap", "price",
     "price_chg_7", "price_rel_item", "price_rel_dept", "age",
 ]  # fmt: skip
+FEEDBACK_MODES = ("mean", "round", "zero_lt_half", "sample")
+# Fields added after the LGBM_rec and LGBM_nonrec backtests were run and cached. At their defaults
+# they are left out of as_dict(), so the configuration hashes of those two models (logged in every
+# result row as config=<hash>) are the same as before the fields existed.
+LATER_FIELDS = ("feedback", "drop_features")
 
 
 @dataclass(frozen=True)
@@ -57,6 +66,11 @@ class LgbmConfig:
     n_rounds, learning_rate, num_leaves, min_data_in_leaf, feature_fraction, bagging_fraction,
     max_bin, seed
         LightGBM training parameters; the number of rounds is fixed (no early stopping).
+    feedback : str
+        Recursive strategy only: what a day's forecast becomes in the lag buffer, one of
+        ``FEEDBACK_MODES`` (see :func:`fed_back`). ``"sample"`` draws with ``seed``.
+    drop_features : tuple of str
+        Sales features left out of the model, by name (see ``available_sales_features``).
     """
 
     strategy: str = "nonrecursive"
@@ -72,6 +86,17 @@ class LgbmConfig:
     bagging_fraction: float = 0.5
     max_bin: int = 63
     seed: int = 0
+    feedback: str = "mean"
+    drop_features: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.feedback not in FEEDBACK_MODES:
+            raise ValueError(f"unknown feedback {self.feedback!r}; expected one of {FEEDBACK_MODES}")
+        if self.feedback != "mean" and self.strategy != "recursive":
+            raise ValueError("feedback applies to the recursive strategy only")
+        unknown = set(self.drop_features) - set(self.available_sales_features)
+        if unknown:
+            raise ValueError(f"drop_features names unknown features: {sorted(unknown)}")
 
     @property
     def min_lag(self) -> int:
@@ -89,8 +114,8 @@ class LgbmConfig:
         return tuple(first + 7 * i for i in range(4))
 
     @property
-    def sales_feature_names(self) -> list[str]:
-        """Names of the columns produced by :func:`sales_features`."""
+    def available_sales_features(self) -> list[str]:
+        """Every sales feature :func:`sales_features` can compute, before ``drop_features``."""
         return [
             *(f"lag_{k}" for k in self.lags),
             *(f"rmean_{w}" for w in self.roll_windows),
@@ -100,13 +125,26 @@ class LgbmConfig:
         ]
 
     @property
+    def sales_feature_names(self) -> list[str]:
+        """Names of the columns produced by :func:`sales_features` (``drop_features`` left out)."""
+        return [name for name in self.available_sales_features if name not in self.drop_features]
+
+    @property
     def feature_names(self) -> list[str]:
         """All feature names in matrix column order."""
         return [*self.sales_feature_names, *KNOWN_FEATURES]
 
     def as_dict(self) -> dict:
-        """JSON-serialisable form used for the configuration hash."""
-        return {"family": "lightgbm", **asdict(self)}
+        """JSON-serialisable form used for the configuration hash.
+
+        A field in ``LATER_FIELDS`` is included only when it differs from its default, so that
+        configurations written before the field existed keep their hash.
+        """
+        out = {"family": "lightgbm", **asdict(self)}
+        for f in fields(self):
+            if f.name in LATER_FIELDS and getattr(self, f.name) == f.default:
+                del out[f.name]
+        return out
 
 
 def first_sale_day(sales: np.ndarray) -> np.ndarray:
@@ -165,13 +203,13 @@ def sales_features(sales: np.ndarray, days: np.ndarray, cfg: LgbmConfig) -> np.n
         out[:, ok] = (cum[:, end[ok] - lo] - cum[:, end[ok] - window - lo]) / window
         return out
 
-    feats = [at(days - k) for k in cfg.lags]
-    feats += [rolling(csum, w) for w in cfg.roll_windows]
+    feats = {f"lag_{k}": at(days - k) for k in cfg.lags}
+    feats |= {f"rmean_{w}": rolling(csum, w) for w in cfg.roll_windows}
     mean28 = rolling(csum, 28)
-    feats.append(np.sqrt(np.maximum(rolling(csum_sq, 28) - mean28**2, 0.0)))
-    feats.append(rolling(csum_nz, 28))
-    feats.append(np.mean([at(days - k) for k in cfg.dow_lags], axis=0))
-    return np.stack(feats, axis=-1).astype(np.float32)
+    feats["rstd_28"] = np.sqrt(np.maximum(rolling(csum_sq, 28) - mean28**2, 0.0))
+    feats["rnonzero_28"] = rolling(csum_nz, 28)
+    feats["dow_mean_4"] = np.mean([at(days - k) for k in cfg.dow_lags], axis=0)
+    return np.stack([feats[name] for name in cfg.sales_feature_names], axis=-1).astype(np.float32)
 
 
 def _codes(values: pd.Series) -> np.ndarray:
@@ -289,12 +327,39 @@ def fit(x: np.ndarray, y: np.ndarray, cfg: LgbmConfig, threads: int = THREADS) -
     return lgb.train(params, data, num_boost_round=cfg.n_rounds)
 
 
+def fed_back(forecast: np.ndarray, feedback: str, rng: np.random.Generator) -> np.ndarray:
+    """Value of a day's forecast that the recursive strategy writes into its sales buffer.
+
+    Parameters
+    ----------
+    forecast : numpy.ndarray
+        ``(n,)`` forecast means of one day.
+    feedback : str
+        ``"mean"`` returns the forecast as it is; ``"round"`` rounds it to the nearest whole
+        number (halves to even); ``"zero_lt_half"`` replaces values below 0.5 by zero and keeps
+        the rest; ``"sample"`` draws a Poisson count with the forecast as its rate from ``rng``.
+    rng : numpy.random.Generator
+        Source of the ``"sample"`` draws; unused by the other modes.
+    """
+    if feedback == "mean":
+        return forecast
+    if feedback == "round":
+        return np.rint(forecast)
+    if feedback == "zero_lt_half":
+        return np.where(forecast < 0.5, 0.0, forecast)
+    if feedback == "sample":
+        return rng.poisson(np.maximum(forecast, 0.0)).astype(np.float64)
+    raise ValueError(f"unknown feedback {feedback!r}; expected one of {FEEDBACK_MODES}")
+
+
 def predict(model: lgb.Booster, panel: Panel, horizon: int, cfg: LgbmConfig) -> np.ndarray:
     """Forecast the ``horizon`` days after ``panel.cutoff`` with a fitted model.
 
     The non-recursive strategy predicts all days at once. The recursive strategy predicts day
-    by day, appending each day's forecast to the sales matrix before building the next day's
-    features. Series that never sold before the origin are forecast as zero.
+    by day, appending each day's forecast, transformed by :func:`fed_back` according to
+    ``cfg.feedback``, to the sales matrix before building the next day's features; the returned
+    forecasts are the untransformed means. Series that never sold before the origin are forecast
+    as zero.
 
     Returns
     -------
@@ -314,12 +379,13 @@ def predict(model: lgb.Booster, panel: Panel, horizon: int, cfg: LgbmConfig) -> 
             x[:, :n_sales], x[:, n_sales:] = lagged[:, h], known[:, h]
             out[:, h] = model.predict(x)
     else:
+        rng = np.random.default_rng(cfg.seed)  # drawn from by the "sample" feedback only
         extended = np.concatenate([panel.sales, np.zeros((n, horizon), np.float32)], axis=1)
         for h in range(horizon):
             x[:, :n_sales] = sales_features(extended[:, : cutoff + h], days[h : h + 1], cfg)[:, 0]
             x[:, n_sales:] = known[:, h]
             out[:, h] = model.predict(x)
-            extended[:, cutoff + h] = out[:, h]
+            extended[:, cutoff + h] = fed_back(out[:, h], cfg.feedback, rng)
     out[np.isnan(first)] = 0.0
     return np.clip(out, 0.0, None)
 
