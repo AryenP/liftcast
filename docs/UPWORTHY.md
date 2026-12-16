@@ -86,6 +86,17 @@ A stricter rule only pays when shipping a change has a cost.
 The exploratory set gave the same picture: a 39.3% reduction (37.7% to 40.8%) for the scale
 mixture on 3,802 tests ([table](../results/tables/p8_exploratory.md)).
 
+The two figures below are drawn from the first of the 20 thinning repetitions. The fitted priors
+are narrower than the histogram of half-A estimates because they describe the true lifts, not
+the noisy estimates; the Student-t prior convolved with each package's noise reproduces the
+histogram. In the second figure every point is a test's winner: its half-A lift against its
+half-B lift, with the two means marked (0.467 against 0.221 in this repetition; the recorded
+gap over all 20 repetitions is 0.247).
+
+![Half-A lift estimates with the fitted priors](../results/plots/p8_effect_distribution.png)
+
+![Winners' half-A lift against half-B lift](../results/plots/p8_winners_curse.png)
+
 ## Limits
 
 - Thinning halves the traffic. The winner's curse measured here is that of a test with half the

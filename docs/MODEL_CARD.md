@@ -107,7 +107,22 @@ model call only, on a shared machine.
 Prediction intervals are split-conformal: residual quantiles from the backtests, binned by the
 size of the point forecast. Their coverage is measured on the evaluation window, not assumed: at
 item-store level, 49.8%, 79.8% and 95.0% of daily sales fell inside the nominal 50%, 80% and 95%
-intervals (gate G10 in [METHOD.md](METHOD.md)).
+intervals (gate G10 in [METHOD.md](METHOD.md)). Every evaluated model's measured coverage sits
+within 0.5 points of nominal, except the two naive baselines, which over-cover by 30 points at
+the 50% level because their residual quantiles are calibrated on far wider errors.
+
+![Measured interval coverage against nominal, evaluation window](../results/plots/m5_coverage_vs_nominal.png)
+
+What the bands look like on single series (BT4, bands calibrated on BT1-BT3 only):
+
+![Fan charts for a steady, an intermittent and a newly launched series](../results/plots/m5_fan_charts.png)
+
+The intermittent panel shows a limit of binned conformal intervals on sparse demand. The
+point forecast is 0.15 to 0.23 units a day, but more than three quarters of the calibration
+actuals in that forecast bin are zero, so the central 50% band collapses onto zero and the point
+forecast sits above it on all 28 days. The 95% band still covers (25 of 28 days here); the 50%
+band is honest about the median but useless as a range. Coverage is measured over all series,
+and these per-series hit counts are illustrations, not calibration evidence.
 
 ## Known failure modes
 

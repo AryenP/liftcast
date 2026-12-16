@@ -68,7 +68,9 @@ model call only, on a shared machine.
 
 The M5 leaderboard and the winning methods have been public since 2020. A score here was
 obtained with that knowledge and is not comparable to a result in the live competition. See
-[docs/WRITEUP-m5.md](docs/WRITEUP-m5.md) and the [model card](docs/MODEL_CARD.md).
+[docs/WRITEUP-m5.md](docs/WRITEUP-m5.md) and the [model card](docs/MODEL_CARD.md), which also
+shows what the split-conformal bands look like on a steady, an intermittent and a newly launched
+series, and where they fail.
 
 ### 3. A model forecast is a better experiment covariate than last month's sales
 
