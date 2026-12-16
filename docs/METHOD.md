@@ -303,7 +303,8 @@ Covariates, all from weeks strictly before the window: prior 4, 8 and 26-week me
 earlier non-overlapping windows (available from the third); a per-customer AutoETS forecast on
 the prior 52 weeks, summed over the window; and zero-shot Chronos-Bolt (small) on the same 52
 weekly points, the mean of its deciles summed over the window. A customer with under four weeks
-of history gets their mean week times eight from both per-series forecasters. One choice was
+of history gets their mean week times eight from ETS; Chronos sees the short context as it is,
+and a one-week context gives a flat forecast of that week. One choice was
 made after looking at the outcome: the first ETS specification let a trend be searched, gave
 negative 8-week sums for 15-22% of customers in a four-window check and a lower correlation
 with the outcome than the no-trend specification, and was replaced before the 5,000-run
@@ -387,8 +388,9 @@ Units are split into thirds by their revenue in the 26 weeks before each window;
 
 Gate G8 on this panel: under complete randomisation only CUPAC stays inside the 99% band at
 every δ. The difference in means, CUPED and both forecast covariates over-cover (95.4-95.6%,
-false-positive rate 4.4-4.6%), and the Lin estimator under-covers (93.9%, 6.1%) under both
-designs. The over-coverage is on the conservative side and is reported as a failure of the band,
+false-positive rate 4.4-4.6%), and the Lin estimator under-covers under both designs (93.9%
+with a 6.1% false-positive rate under complete randomisation, 94.3% and 5.7% under stratified).
+The over-coverage is on the conservative side and is reported as a failure of the band,
 not of validity. A hypothesis, not a measurement: with skewness 13-31 and about 3,000 units, the
 same large draws that move the estimate also move its standard error, and the Lin estimator's
 separate slope per arm is the one that does not self-correct. The units needed for 80% power at

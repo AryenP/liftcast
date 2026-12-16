@@ -131,9 +131,9 @@ and these per-series hit counts are illustrations, not calibration evidence.
   higher on days 2-28, in every backtest and on the evaluation window. On the evaluation window
   that took the component to 0.878 WRMSSE and the blend to 0.667. On the backtests, feeding back
   a Poisson draw instead of the mean (same fitted model) cuts the days-2-28 excess from 11.5% to
-  6.9%, and removing the non-zero-day count feature changes nothing, so the cause is the smooth
-  fed-back mean itself rather than one feature. The blend scored on the evaluation window uses
-  mean feedback. See [WRITEUP-m5.md](WRITEUP-m5.md).
+  6.9%, and removing the non-zero-day count feature changes nothing, so the gap is not that
+  feature; about 60% of it is unexplained. The blend scored on the evaluation window uses mean
+  feedback. See [WRITEUP-m5.md](WRITEUP-m5.md).
 - **New items.** Lag features need up to 56 days of sales history and are missing before that.
   Forecasts for new items were not evaluated separately.
 - **Intermittent demand.** For items that sell a few units a month, a point forecast is a

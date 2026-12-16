@@ -1,7 +1,9 @@
 # A forecaster that loses to last week's sales made the best experiment covariate
 
-Both model forecasts I tried beat last month's sales as a CUPED covariate, and the better one
-comes from a model that loses to "same weekday last week" at actual forecasting.
+On Walmart item-stores, both model forecasts I tried beat last month's sales as a CUPED
+covariate, and the better one comes from a model that loses to "same weekday last week" at
+actual forecasting. On a panel of online-retail customers, both lost to the plain pre-period
+means.
 
 ## The idea
 
@@ -190,8 +192,7 @@ specification I tried. I don't know whether a forecaster that treated first-time
 differently would catch the 26-week mean there.
 
 > **If you only read this**
-> - On 30,490 Walmart item-stores, a zero-shot Chronos forecast removed 87.7% of the variance as a CUPED covariate, against 83.1% for the prior 28-day mean.
-> - A 1% lift needs 189,646 units with the forecast covariate and 259,491 with the standard one, 27% fewer.
+> - On 30,490 Walmart item-stores, a zero-shot Chronos forecast removed 87.7% of the variance as a CUPED covariate against 83.1% for the prior 28-day mean, so a 1% lift needs 189,646 units instead of 259,491.
 > - Most of the gain is in the two windows around Christmas, where last month's sales are a poor guide.
 > - Chronos loses to seasonal naive as a forecaster (WRMSSE 1.040 against 0.847) and still made the best single covariate, because CUPED absorbs bias and scale.
 > - Regressing on three past means does almost as well (87.5%), so use a forecast if you have one; don't build one for this.

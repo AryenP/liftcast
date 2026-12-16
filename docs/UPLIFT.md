@@ -50,9 +50,9 @@ buckets, so no user's own outcome enters the nuisance value used for that user. 
 (29 s) is shared by X and DR and its time is included in both rows of the table.
 
 The forest's settings were fixed before it ran (200 trees, leaves of at least 200 users, half
-the features per split) and it was fitted on train buckets 0-71, 1,005,821 users, a tenth of the
-train split, because a forest on all 9.8 million would not fit in memory on this machine. Its
-Qini is therefore confounded with training size.
+the features per split), and so was its training size: the smallest prefix of train buckets
+holding at least a million users, which is buckets 0-71 and 1,005,821 users, a tenth of the
+train split. Its Qini is therefore confounded with training size.
 
 ## Metrics
 
@@ -62,16 +62,19 @@ Qini is therefore confounded with training size.
 - **Policy value.** The inverse-probability-weighted mean visits per user if we treated only the
   top 20% by predicted uplift: `V = mean(Y (pi T / e + (1 - pi)(1 - T) / (1 - e)))`.
 - **Incremental visits captured.** `(V(top 20%) - V(nobody)) / (V(everybody) - V(nobody))`.
-- **Policy curve.** The same `V` at every targeting depth from 0% to 100%, in steps of 1%.
+- **Policy curve.** The same `V` at every targeting depth from 5% to 100%, in steps of 5%.
 - **Calibration.** Users are split into ten equal-count deciles of predicted uplift. In each
   decile the observed uplift is the treated minus the control visit rate. A calibrated learner
   puts the observed uplift on the predicted one with slope 1.
-- **Ties.** Tied scores are ranked in a fixed pseudo-random order before any top-k set or
-  decile is cut. The Criteo file is laid out in long runs of one treatment arm, and the
-  transformed-outcome and DR learners give the same score to 38.6% of the test users, so cutting
-  ties in file order would put one arm on each side of a decile edge. The first run of the curves
-  did exactly that and showed a bottom-decile observed uplift of -0.27 for DR, which contradicted
-  its own policy curve; both runs are lines in the test log.
+- **Ties.** For the policy curve and the calibration deciles, tied scores are ranked in a fixed
+  pseudo-random order before a depth or a decile is cut. Table 6's uplift@k and top-20% policy
+  value come from the metrics module, which splits ties in file order; the two conventions move
+  the top-20% policy value by at most 0.012 visits per 1,000 users, enough to swap DR and the
+  forest, which sit 0.01 apart. The Criteo file is laid out in long runs of one treatment arm,
+  and the transformed-outcome and DR learners give the same score to 38.6% of the test users, so
+  cutting ties in file order puts one arm on each side of a decile edge. The first run of the
+  curves did exactly that and showed a bottom-decile observed uplift of -0.27 for DR, which
+  contradicted its own policy curve; both runs are lines in the test log.
 - **Intervals.** 95% percentile bootstrap over the 300 test buckets, 1,000 replicates. A
   comparison of two learners uses both on the same resamples (a paired bootstrap), which removes
   the evaluation noise they share. The intervals cover evaluation noise only. They say nothing
@@ -101,11 +104,11 @@ The causal forest (EconML 0.17.1 `grf.CausalForest`, 200 honest trees, hyperpara
 T-learner and random targeting is +0.0854 (95% CI +0.0777 to +0.0923), and the other three are
 similar.
 
-**No learner beats another.** Paired Qini differences against the T-learner: transformed
+**No LightGBM learner beats another.** Paired Qini differences against the T-learner: transformed
 outcome +0.0037 (-0.0021 to +0.0097), X +0.0034 (-0.0017 to +0.0081), DR +0.0023 (-0.0027 to
-+0.0074). Every interval includes zero. Qini, AUUC and the policy value rank the learners the
-same way (transformed outcome, X, DR, T), but the gaps are inside the noise, so the order itself
-is not evidence.
++0.0074). Every interval includes zero. Qini, AUUC and the policy value rank the four LightGBM
+learners the same way (transformed outcome, X, DR, T), but the gaps are inside the noise, so the
+order itself is not evidence.
 
 **A fifth of the users carry almost all of the effect.** Treating the top 20% by predicted
 uplift keeps 93.9% to 95.3% of the incremental visits that treating everyone produces. Treating
@@ -152,7 +155,7 @@ Random targeting's score is a uniform draw, not an uplift, so its predicted colu
 <!-- END p6_calibration -->
 
 X and DR are calibrated (slopes 1.03 and 1.04, intervals covering 1). The T-learner is a little
-over-confident (0.87) and the forest a little more so (0.93, interval reaching 1.00). The
+over-confident (0.87) and the forest less so (0.93, with an interval that reaches 1.00). The
 transformed outcome is the outlier: its top decile predicts an uplift of 0.094 and observes
 0.063, and its slope is 0.66. It ranks users as well as the others, so Qini does not see this,
 but anyone reading its scores as effect sizes would overstate the top decile by half. For every

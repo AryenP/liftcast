@@ -104,14 +104,17 @@ the feature changed nothing: days 2-28 still came in 12% above the non-recursive
 WRMSSE went from 0.727 to 0.743. Changing what gets fed back did. With the same fitted model, so
 day 1 is bit-identical, rounding the fed-back forecast to a whole number cut the days-2-28 excess
 from 11.5% to 4.8%, and feeding back a Poisson draw with the forecast as its mean cut it to 6.9%
-and gave the best single-model backtest mean of the lot, 0.633 against 0.641 for the
-non-recursive model. The dormant items behave as I guessed: items with no sale in the prior 28
+and gave the best backtest mean of any single LightGBM model, 0.633 against 0.641 for the
+non-recursive one. The dormant items behave as I guessed: items with no sale in the prior 28
 days run at 1.52 times actual under mean feedback and 0.64 under Poisson feedback. But those
 items carry 2% of sales. Items that sell on 21 or more of the 28 days carry 61%, sit 9% above the
 non-recursive total under every feedback except Poisson, and rounding does nothing to them
-because their fed-back means are above 0.5. So the mechanism is feeding a smooth mean into a
-model trained on noisy sales, and the zeros are the visible corner of it. None of the variants
-has been scored on the evaluation window. That would be a second look, and the selection record
+because their fed-back means are above 0.5. So the zeros are the visible corner of something
+larger. Poisson feedback, which puts Poisson-level noise back into the lags, removes about 40%
+of the gap and barely moves the everyday sellers (1.090 to 1.075). My guess for the rest is that
+sales are noisier than Poisson, so even the sampled path looks smoother than anything the model
+saw in training. I haven't tested that, and it's the open question in this write-up. None of the
+variants has been scored on the evaluation window. That would be a second look, and the selection record
 in `results/m5_selection.json` is where any second look gets written down before it happens.
 
 I also don't have a selection rule I'd have written in advance that avoids this. Taking the worst
