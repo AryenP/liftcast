@@ -10,6 +10,8 @@ published score of the winning submission, which is labelled as such.
 
 from __future__ import annotations
 
+import json
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -18,6 +20,8 @@ import pandas as pd
 
 from liftcast.data.paths import RESULTS
 from liftcast.fc.registry import MODELS
+
+SELECTION = RESULTS / "m5_selection.json"
 
 PUBLISHED_WINNER = 0.520
 LEVEL_NAMES = [
@@ -46,9 +50,34 @@ DESCRIPTION = {
 
 
 def load_rows() -> pd.DataFrame:
-    """All P2 M5 model rows (backtests and final evaluations)."""
+    """All P2 M5 rows (backtests, final evaluations and diagnostics)."""
     files = sorted((RESULTS / "rows").glob("p2_m5_*.csv"))
     return pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+
+
+def load_selection() -> dict:
+    """The committed model-selection record: rule, rounds, candidates and the model chosen in each."""
+    return json.loads(SELECTION.read_text())
+
+
+def table_models(rows: pd.DataFrame, selection: dict) -> list[str]:
+    """Models shown in Table 3: registered models or selection candidates with a total WRMSSE row.
+
+    Diagnostic row files (volume ratios, unregistered blends of cached forecasts) share the
+    ``p2_m5_`` prefix but are not models and never appear here.
+    """
+    candidates = {m for r in selection["rounds"] for m in r["candidates"]}
+    scored = set(rows.loc[rows["metric"] == "wrmsse", "estimator_or_model"])
+    return sorted(scored & (set(MODELS) | candidates), key=_order_key)
+
+
+def _order_key(model: str) -> tuple[int, int, str]:
+    registry_order = list(MODELS)
+    return (
+        ORDER.index(model) if model in ORDER else len(ORDER),
+        registry_order.index(model) if model in registry_order else len(registry_order),
+        model,
+    )
 
 
 def _describe(model: str) -> str:
@@ -62,31 +91,53 @@ def _fmt(value: float | None, digits: int = 4) -> str:
     return "n/a" if value is None or pd.isna(value) else f"{value:.{digits}f}"
 
 
-def table3(rows: pd.DataFrame) -> tuple[str, list[str]]:
+def _check_selection(score: pd.DataFrame, selection: dict) -> None:
+    """The chosen model of every round must be what the rule picks among that round's candidates."""
+    for rnd in selection["rounds"]:
+        cands = [m for m in rnd["candidates"] if m in score.index]
+        missing = set(rnd["candidates"]) - set(cands)
+        if missing:
+            raise SystemExit(f"round {rnd['round']}: no backtest rows for {sorted(missing)}")
+        sub = score.loc[cands, ["mean_BT1-4", "BT4"]].round(6)
+        best = sub.sort_values(["mean_BT1-4", "BT4"]).index[0]
+        if best != rnd["chosen"]:
+            raise SystemExit(
+                f"round {rnd['round']}: the rule picks {best}, but {SELECTION.name} says {rnd['chosen']}"
+            )
+
+
+def table3(rows: pd.DataFrame, selection: dict) -> tuple[str, list[str]]:
     """Markdown Table 3 and the models ordered as displayed."""
     total = rows[rows["metric"] == "wrmsse"]
     score = total.pivot_table(index="estimator_or_model", columns="window", values="value")
     wall = total.pivot_table(index="estimator_or_model", columns="window", values="wall_s")
     rss = rows.groupby("estimator_or_model")["peak_rss_mb"].max()
-    registry_order = list(MODELS)
-    models = sorted(
-        score.index,
-        key=lambda m: (
-            ORDER.index(m) if m in ORDER else len(ORDER),
-            registry_order.index(m) if m in registry_order else len(registry_order),
-            m,
-        ),
-    )
-    chosen = score["mean_BT1-4"].idxmin()
+    models = table_models(rows, selection)
+    _check_selection(score, selection)
+    rounds_of = {m: [] for m in models}
+    chosen = {}
+    for rnd in selection["rounds"]:
+        for m in rnd["candidates"]:
+            rounds_of.setdefault(m, []).append(str(rnd["round"]))
+        chosen[rnd["chosen"]] = rnd["round"]
+    several = len(selection["rounds"]) > 1
     lines = [
         "**Table 3. M5 accuracy, WRMSSE (lower is better).** Backtests BT1-BT4 are d_1830-1941 in four",
         "28-day blocks (BT4 is the official validation window), and every choice was made on their",
         "mean. Eval is d_1942-1969, scored once per model through `scripts/m5_final.py`",
-        "(`results/m5_final_log.csv`). **Bold** is the model chosen on the backtests.",
-        "",
-        "| Model | What it is | Mean BT1-4 | BT4 | Eval | Wall time | Peak RAM |",
-        "|---|---|---:|---:|---:|---|---:|",
+        "(`results/m5_final_log.csv`). **Bold** is the model chosen on the backtests"
+        + (" in each selection round (`results/m5_selection.json`)." if several else "."),
     ]
+    if several:
+        lines.append(
+            "Round 2 candidates were built after the round 1 evaluation scores were known; "
+            "the rule and the candidate list were committed before any of them was scored on eval."
+        )
+    head = "| Model | What it is | Mean BT1-4 | BT4 | Eval | Wall time | Peak RAM |"
+    sep = "|---|---|---:|---:|---:|---|---:|"
+    if several:
+        head, sep = head.replace("| Model |", "| Model | Round |"), sep.replace("|---|", "|---|---|", 1)
+    lines += ["", head, sep]
     for model in models:
         get = score.loc[model].get
         bt_wall = wall.loc[model].get("mean_BT1-4")
@@ -96,13 +147,15 @@ def table3(rows: pd.DataFrame) -> tuple[str, list[str]]:
             walls.append(f"{bt_wall:.0f} s (4 backtests)")
         if ev_wall is not None and not pd.isna(ev_wall):
             walls.append(f"{ev_wall:.0f} s (final fit)")
-        name = f"**{model}**" if model == chosen else model
+        name = f"**{model}**" if model in chosen else model
+        rnd = f" {', '.join(rounds_of.get(model) or ['-'])} |" if several else ""
         lines.append(
-            f"| {name} | {_describe(model)} | {_fmt(get('mean_BT1-4'))} | {_fmt(get('BT4'))} "
+            f"| {name} |{rnd} {_describe(model)} | {_fmt(get('mean_BT1-4'))} | {_fmt(get('BT4'))} "
             f"| {_fmt(get('eval'))} | {', '.join(walls)} | {rss[model] / 1024:.1f} GiB |"
         )
+    rnd = " n/a |" if several else ""
     lines.append(
-        f"| M5 winner (YJ_STU) | published score, reproduced by gate G2; not our model | n/a | n/a "
+        f"| M5 winner (YJ_STU) |{rnd} published score, reproduced by gate G2; not our model | n/a | n/a "
         f"| {PUBLISHED_WINNER:.3f} | n/a | n/a |"
     )
     lines += [
@@ -153,7 +206,7 @@ def main() -> None:
     rows = load_rows()
     (RESULTS / "tables").mkdir(parents=True, exist_ok=True)
     (RESULTS / "plots").mkdir(parents=True, exist_ok=True)
-    text, models = table3(rows)
+    text, models = table3(rows, load_selection())
     (RESULTS / "tables" / "m5_table3.md").write_text(text)
     print(text)
 

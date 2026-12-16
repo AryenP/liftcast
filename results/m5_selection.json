@@ -1,0 +1,30 @@
+{
+  "rule": "lowest mean WRMSSE over backtests BT1-BT4 (d_1830-1941); ties broken by BT4. Every candidate is backtested in one configuration, fixed before the backtest runs. The evaluation window d_1942-1969 is scored once per model through scripts/m5_final.py, which logs every invocation to results/m5_final_log.csv.",
+  "rounds": [
+    {
+      "round": 1,
+      "committed_in": "d1539f3",
+      "candidates": [
+        "Naive",
+        "SeasonalNaive",
+        "ES_bu",
+        "Chronos_bolt_small_median",
+        "Chronos_bolt_small",
+        "LGBM_nonrec",
+        "LGBM_rec",
+        "LGBM_blend"
+      ],
+      "chosen": "LGBM_blend",
+      "scored_on_eval": [
+        "Naive",
+        "SeasonalNaive",
+        "ES_bu",
+        "LGBM_nonrec",
+        "LGBM_rec",
+        "LGBM_blend",
+        "Chronos_bolt_small"
+      ],
+      "note": "Chosen and committed with the backtest scores before any model was scored on the evaluation window. The blend's evaluation score (0.667) is the round 1 headline whatever later rounds find."
+    }
+  ]
+}
