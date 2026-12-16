@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from liftcast.data.paths import RESULTS
+from liftcast.fc.registry import MODELS
 
 PUBLISHED_WINNER = 0.520
 LEVEL_NAMES = [
@@ -50,6 +51,13 @@ def load_rows() -> pd.DataFrame:
     return pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
 
 
+def _describe(model: str) -> str:
+    """One-line description: the registry's, or the legacy table for models no longer registered."""
+    if model in MODELS and MODELS[model].description:
+        return MODELS[model].description
+    return DESCRIPTION.get(model, "")
+
+
 def _fmt(value: float | None, digits: int = 4) -> str:
     return "n/a" if value is None or pd.isna(value) else f"{value:.{digits}f}"
 
@@ -60,7 +68,15 @@ def table3(rows: pd.DataFrame) -> tuple[str, list[str]]:
     score = total.pivot_table(index="estimator_or_model", columns="window", values="value")
     wall = total.pivot_table(index="estimator_or_model", columns="window", values="wall_s")
     rss = rows.groupby("estimator_or_model")["peak_rss_mb"].max()
-    models = sorted(score.index, key=lambda m: ORDER.index(m) if m in ORDER else len(ORDER))
+    registry_order = list(MODELS)
+    models = sorted(
+        score.index,
+        key=lambda m: (
+            ORDER.index(m) if m in ORDER else len(ORDER),
+            registry_order.index(m) if m in registry_order else len(registry_order),
+            m,
+        ),
+    )
     chosen = score["mean_BT1-4"].idxmin()
     lines = [
         "**Table 3. M5 accuracy, WRMSSE (lower is better).** Backtests BT1-BT4 are d_1830-1941 in four",
@@ -82,7 +98,7 @@ def table3(rows: pd.DataFrame) -> tuple[str, list[str]]:
             walls.append(f"{ev_wall:.0f} s (final fit)")
         name = f"**{model}**" if model == chosen else model
         lines.append(
-            f"| {name} | {DESCRIPTION.get(model, '')} | {_fmt(get('mean_BT1-4'))} | {_fmt(get('BT4'))} "
+            f"| {name} | {_describe(model)} | {_fmt(get('mean_BT1-4'))} | {_fmt(get('BT4'))} "
             f"| {_fmt(get('eval'))} | {', '.join(walls)} | {rss[model] / 1024:.1f} GiB |"
         )
     lines.append(

@@ -8,62 +8,37 @@ configuration that is later scored on the evaluation window.
 
 from __future__ import annotations
 
-import hashlib
-import json
-from dataclasses import dataclass, field
+import importlib
+import pkgutil
 from functools import partial
-from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 from liftcast.data.m5 import Panel
-from liftcast.data.paths import DATA_ROOT
-from liftcast.fc.backtest import ModelFn
 from liftcast.fc.baselines import naive, seasonal_naive
 from liftcast.fc.lgbm import LgbmConfig, lgbm_forecast
+from liftcast.fc.spec import (  # noqa: F401  (re-exported for scripts and tests)
+    FORECAST_DIR,
+    ModelSpec,
+    blend,
+    forecast_path,
+    load_forecast,
+    save_forecast,
+    window_name,
+)
 from liftcast.fc.stats_models import STAT_MODELS, stat_forecast
-
-FORECAST_DIR = DATA_ROOT / "forecasts"
-
-
-@dataclass(frozen=True)
-class ModelSpec:
-    """A registered model.
-
-    Attributes
-    ----------
-    name : str
-        Registry key, also used in result rows and cache file names.
-    fn : callable or None
-        Forecast function; ``None`` for a blend.
-    config : dict
-        JSON-serialisable description of everything that determines the forecasts.
-    components : tuple of str
-        Names of the blended models (empty for a fitted model).
-    """
-
-    name: str
-    fn: ModelFn | None
-    config: dict = field(default_factory=dict)
-    components: tuple[str, ...] = ()
-
-    @property
-    def config_hash(self) -> str:
-        """Short stable hash of the name and configuration."""
-        payload = json.dumps({"name": self.name, **self.config}, sort_keys=True, default=str)
-        return hashlib.sha1(payload.encode()).hexdigest()[:10]
 
 
 def _stat_spec(name: str, history_days: int = 364, min_obs: int = 28) -> ModelSpec:
     config = {"family": "statsforecast", "model": name, "season": 7, "ets_search": "ZNZ",
               "history_days": history_days, "min_obs": min_obs}  # fmt: skip
     fn = partial(stat_forecast, model=name, history_days=history_days, min_obs=min_obs)
-    return ModelSpec(name, fn, config)
+    description = STAT_DESCRIPTIONS.get(name, f"{name} per item-store, summed up the hierarchy")
+    return ModelSpec(name, fn, config, description=description)
 
 
-def _lgbm_spec(name: str, cfg: LgbmConfig) -> ModelSpec:
-    return ModelSpec(name, partial(lgbm_forecast, cfg=cfg), cfg.as_dict())
+def _lgbm_spec(name: str, cfg: LgbmConfig, description: str) -> ModelSpec:
+    return ModelSpec(name, partial(lgbm_forecast, cfg=cfg), cfg.as_dict(), description=description)
 
 
 CHRONOS_MODEL_ID = "amazon/chronos-bolt-small"
@@ -76,9 +51,9 @@ def _chronos(panel: Panel, horizon: int, point: str) -> np.ndarray:
     return chronos_forecast(panel, horizon, model_id=CHRONOS_MODEL_ID, point=point)
 
 
-def _blend_spec(name: str, components: tuple[str, ...]) -> ModelSpec:
+def _blend_spec(name: str, components: tuple[str, ...], description: str) -> ModelSpec:
     config = {"family": "blend", "components": {c: MODELS[c].config_hash for c in components}}
-    return ModelSpec(name, None, config, components)
+    return ModelSpec(name, None, config, components, description=description)
 
 
 LGBM_NONRECURSIVE = LgbmConfig(strategy="nonrecursive")
@@ -86,14 +61,28 @@ LGBM_RECURSIVE = LgbmConfig(
     strategy="recursive", lags=(1, 2, 3, 4, 5, 6, 7, 14, 21, 28), roll_windows=(7, 14, 28, 56, 182)
 )
 
+STAT_DESCRIPTIONS = {"ES_bu": "exponential smoothing (AutoETS) per item-store, summed up the hierarchy"}
+
 MODELS: dict[str, ModelSpec] = {
-    "Naive": ModelSpec("Naive", naive, {"family": "naive"}),
-    "SeasonalNaive": ModelSpec("SeasonalNaive", seasonal_naive, {"family": "naive", "season": 7}),
+    "Naive": ModelSpec("Naive", naive, {"family": "naive"}, description="last day's sales, repeated"),
+    "SeasonalNaive": ModelSpec(
+        "SeasonalNaive",
+        seasonal_naive,
+        {"family": "naive", "season": 7},
+        description="same weekday last week",
+    ),
     **{name: _stat_spec(name) for name in STAT_MODELS},
-    "LGBM_nonrec": _lgbm_spec("LGBM_nonrec", LGBM_NONRECURSIVE),
-    "LGBM_rec": _lgbm_spec("LGBM_rec", LGBM_RECURSIVE),
+    "LGBM_nonrec": _lgbm_spec(
+        "LGBM_nonrec", LGBM_NONRECURSIVE, "LightGBM, Tweedie loss, lags of 28-56 days, all 28 days at once"
+    ),
+    "LGBM_rec": _lgbm_spec(
+        "LGBM_rec", LGBM_RECURSIVE, "LightGBM, Tweedie loss, lags of 1-28 days, one day at a time"
+    ),
 }
-for _name, _point in (("Chronos_bolt_small", "quantile_mean"), ("Chronos_bolt_small_median", "median")):
+for _name, _point, _desc in (
+    ("Chronos_bolt_small", "quantile_mean", "zero-shot foundation model, mean of its deciles"),
+    ("Chronos_bolt_small_median", "median", "zero-shot foundation model, median forecast"),
+):
     MODELS[_name] = ModelSpec(
         _name,
         partial(_chronos, point=_point),
@@ -104,29 +93,25 @@ for _name, _point in (("Chronos_bolt_small", "quantile_mean"), ("Chronos_bolt_sm
             "zero_shot": True,
             "point": _point,
         },
+        description=_desc,
     )
-MODELS["LGBM_blend"] = _blend_spec("LGBM_blend", ("LGBM_nonrec", "LGBM_rec"))
+MODELS["LGBM_blend"] = _blend_spec(
+    "LGBM_blend", ("LGBM_nonrec", "LGBM_rec"), "average of the two LightGBM forecasts"
+)
 
 
-def forecast_path(model: str, window: str) -> Path:
-    """Cache location of a model's bottom-level forecasts for a window."""
-    return FORECAST_DIR / f"m5_{model}_{window}.parquet"
+def _load_plugins() -> None:
+    """Merge ``SPECS`` from every module under ``liftcast.fc.models`` into ``MODELS``."""
+    from liftcast.fc import models as plugins
+
+    for info in sorted(pkgutil.iter_modules(plugins.__path__), key=lambda m: m.name):
+        module = importlib.import_module(f"{plugins.__name__}.{info.name}")
+        for name, spec in getattr(module, "SPECS", {}).items():
+            if name in MODELS:
+                raise ValueError(f"model {name!r} is registered twice ({info.name})")
+            if spec.name != name:
+                raise ValueError(f"{info.name}: key {name!r} does not match spec name {spec.name!r}")
+            MODELS[name] = spec
 
 
-def save_forecast(model: str, window: str, forecast: np.ndarray) -> None:
-    """Cache ``(n_series, horizon)`` forecasts as Parquet (columns ``h1 .. hH``)."""
-    FORECAST_DIR.mkdir(parents=True, exist_ok=True)
-    cols = [f"h{h + 1}" for h in range(forecast.shape[1])]
-    pd.DataFrame(forecast.astype(np.float32), columns=cols).to_parquet(
-        forecast_path(model, window), index=False
-    )
-
-
-def load_forecast(model: str, window: str) -> np.ndarray:
-    """Load cached forecasts written by :func:`save_forecast`."""
-    return pd.read_parquet(forecast_path(model, window)).to_numpy(dtype=np.float64)
-
-
-def blend(components: tuple[str, ...], window: str) -> np.ndarray:
-    """Equal-weight average of the cached forecasts of ``components`` for ``window``."""
-    return np.mean([load_forecast(name, window) for name in components], axis=0)
+_load_plugins()
