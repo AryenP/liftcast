@@ -1,7 +1,10 @@
 # Who does the ad change? Uplift models on 14 million Criteo users
 
-All four uplift learners find the users whose visits the ad changes far better than random
-targeting. At 4.2 million test users, none of them is measurably better than another.
+All four LightGBM uplift learners find the users whose visits the ad changes far better than
+random targeting. At 4.2 million test users, none of them is measurably better than another. An
+honest causal forest fitted on a tenth of the training users lands just below them, and the
+X- and DR-learners' predicted uplifts are calibrated by decile while the transformed outcome's
+are not.
 
 ## The question
 
@@ -30,7 +33,9 @@ policy values below take the design propensity at face value and inherit that sm
 
 ## Learners
 
-All are thin wrappers around LightGBM in [`liftcast/hte/learners.py`](../liftcast/hte/learners.py).
+The first four are thin wrappers around LightGBM in
+[`liftcast/hte/learners.py`](../liftcast/hte/learners.py); the forest wraps EconML in
+[`liftcast/hte/forest.py`](../liftcast/hte/forest.py).
 
 | Learner | Fits | Uplift |
 |---|---|---|
@@ -38,10 +43,16 @@ All are thin wrappers around LightGBM in [`liftcast/hte/learners.py`](../liftcas
 | Transformed outcome | one regression of `Z = Y (T - e) / (e (1 - e))` | `E[Z | x]`, which equals `tau(x)` when `e` is the true propensity |
 | X | regressions of `Y - mu0(x)` on treated and `mu1(x) - Y` on control | `e tau0(x) + (1 - e) tau1(x)` |
 | DR | regression of the AIPW score `mu1 - mu0 + T (Y - mu1) / e - (1 - T) (Y - mu0) / (1 - e)` | its fitted value |
+| Causal forest | 200 honest trees (EconML `grf.CausalForest`), each split to separate users by their treatment effect, half of each tree's sample used to place splits and the other half to estimate leaf effects | the leaf effect of `x` |
 
 X and DR need `mu0` and `mu1` for every training user. These are cross-fitted on two folds of
 buckets, so no user's own outcome enters the nuisance value used for that user. One nuisance fit
 (29 s) is shared by X and DR and its time is included in both rows of the table.
+
+The forest's settings were fixed before it ran (200 trees, leaves of at least 200 users, half
+the features per split) and it was fitted on train buckets 0-71, 1,005,821 users, a tenth of the
+train split, because a forest on all 9.8 million would not fit in memory on this machine. Its
+Qini is therefore confounded with training size.
 
 ## Metrics
 
@@ -51,6 +62,16 @@ buckets, so no user's own outcome enters the nuisance value used for that user. 
 - **Policy value.** The inverse-probability-weighted mean visits per user if we treated only the
   top 20% by predicted uplift: `V = mean(Y (pi T / e + (1 - pi)(1 - T) / (1 - e)))`.
 - **Incremental visits captured.** `(V(top 20%) - V(nobody)) / (V(everybody) - V(nobody))`.
+- **Policy curve.** The same `V` at every targeting depth from 0% to 100%, in steps of 1%.
+- **Calibration.** Users are split into ten equal-count deciles of predicted uplift. In each
+  decile the observed uplift is the treated minus the control visit rate. A calibrated learner
+  puts the observed uplift on the predicted one with slope 1.
+- **Ties.** Tied scores are ranked in a fixed pseudo-random order before any top-k set or
+  decile is cut. The Criteo file is laid out in long runs of one treatment arm, and the
+  transformed-outcome and DR learners give the same score to 38.6% of the test users, so cutting
+  ties in file order would put one arm on each side of a decile edge. The first run of the curves
+  did exactly that and showed a bottom-decile observed uplift of -0.27 for DR, which contradicted
+  its own policy curve; both runs are lines in the test log.
 - **Intervals.** 95% percentile bootstrap over the 300 test buckets, 1,000 replicates. A
   comparison of two learners uses both on the same resamples (a paired bootstrap), which removes
   the evaluation noise they share. The intervals cover evaluation noise only. They say nothing
@@ -96,16 +117,63 @@ The transformed outcome is the cheapest learner here (one regression, 8 s on 9.8
 and does as well as the rest. Its known weakness is variance: each control visitor carries a
 target of -6.7 at `e = 0.85`. With 1,468,088 control users in the training split, that variance is averaged away.
 
+**The causal forest ranks a little worse, on a tenth of the data.** Its Qini is 0.0858 (0.0801
+to 0.0912). Paired against the T-learner the difference is -0.0015 (-0.0069 to +0.0041), inside
+the noise; against the transformed outcome, X and DR the gaps of 0.004 to 0.005 exclude zero. It
+saw 1,005,821 training users against 9.8 million for the others, so this says nothing about
+forests at equal data. It fits in 59 s and 3.2 GB.
+
+## Policy curve and calibration
+
+![Policy value by targeting depth](../results/plots/p6_policy_curve.png)
+
+With no cost per impression, every curve peaks at 100%: even the lowest-ranked decile of every
+fitted learner keeps a small positive observed uplift (+0.001 to +0.003), so treating it still
+adds visits. The curves rise steeply to 20-25% and then sit 0.1 to 0.5 visits per 1,000 users
+below treat-all until 95%. The curve is what a cost term would be applied to; this data does not
+give one.
+
+![CATE calibration by decile](../results/plots/p6_cate_calibration.png)
+
+<!-- BEGIN p6_calibration -->
+CATE calibration on Criteo test buckets 700-999 (n = 4,197,283). Users are split into ten equal-count deciles of predicted uplift (decile 1 = highest predicted; tied scores ranked in a fixed pseudo-random order). Observed uplift in a decile is the treated minus the control visit rate. Slope: least-squares fit of observed on predicted across the deciles, weighted by users (1 = calibrated). Intervals are 95% bucket bootstrap (1,000 replicates).
+Treat-all's average uplift (treated minus control visit rate over all test users) is 0.0105 (0.0099, 0.0110).
+
+| Learner | Slope (95% CI) | Intercept | Decile 1: predicted / observed (95% CI) | Worst decile gap |observed - predicted| | First decile with observed uplift below treat-all's average |
+|---|---|---|---|---|---|
+| T-learner | 0.874 (0.817, 0.928) | +0.0014 | 0.0663 / 0.0600 (0.0561, 0.0637) | 0.0097 (decile 10) | decile 2 |
+| Transformed outcome | 0.660 (0.616, 0.701) | +0.0009 | 0.0939 / 0.0630 (0.0588, 0.0668) | 0.0309 (decile 1) | decile 2 |
+| X-learner | 1.033 (0.969, 1.097) | +0.0001 | 0.0611 / 0.0635 (0.0596, 0.0674) | 0.0029 (decile 10) | decile 2 |
+| DR-learner | 1.035 (0.967, 1.103) | -0.0000 | 0.0607 / 0.0631 (0.0590, 0.0672) | 0.0029 (decile 10) | decile 2 |
+| Causal forest | 0.932 (0.857, 1.004) | -0.0000 | 0.0591 / 0.0561 (0.0515, 0.0604) | 0.0045 (decile 2) | decile 2 |
+| Random targeting | 0.001 (-0.001, 0.003) | +0.0100 | 0.9500 / 0.0108 (0.0090, 0.0125) | 0.9392 (decile 1) | decile 4 |
+
+Random targeting's score is a uniform draw, not an uplift, so its predicted column is the mean of that draw and its slope is near zero by construction; it is kept as the reference and left off the calibration plot.
+<!-- END p6_calibration -->
+
+X and DR are calibrated (slopes 1.03 and 1.04, intervals covering 1). The T-learner is a little
+over-confident (0.87) and the forest a little more so (0.93, interval reaching 1.00). The
+transformed outcome is the outlier: its top decile predicts an uplift of 0.094 and observes
+0.063, and its slope is 0.66. It ranks users as well as the others, so Qini does not see this,
+but anyone reading its scores as effect sizes would overstate the top decile by half. For every
+fitted learner the observed uplift drops below the population average (0.0105) from the second
+decile onward: the ad's effect is concentrated in about a tenth of the users, and the learners
+agree on which tenth.
+
 ## Limits
 
 - One outcome. Conversion (0.29%) was not modelled; only 2,830 of the 1,468,088 control users in the
   training split converted, so its uplift would be far noisier.
-- The S- and R-learners and a causal forest are implemented or planned but were not run on the
-  full data, and there is no CATE calibration plot yet.
+- The S- and R-learners were not run. The causal forest was fitted on a tenth of the training
+  users, so its comparison with the LightGBM learners mixes the method with the data size.
+- The calibration slope is set almost entirely by the top decile. For the transformed outcome
+  and DR, deciles 6-10 are mostly one tied score covering 38.6% of users, so their points cluster
+  near zero and carry little information.
 - The features are anonymised, so nothing here says *who* the responsive users are.
 - The bootstrap treats test buckets as independent groups of users. It does not include the
   variability of refitting the models.
 
-Reproduce: `make p6` (cross-validation, four learners, the random baseline, paired intervals and
-this table). Running a learner a second time is refused unless `--force` is given, and a forced
-run adds a second line to the test log.
+Reproduce: `make p6` (cross-validation, four learners, the random baseline, the causal forest,
+the policy curves and calibration from the cached scores, paired intervals and these tables).
+Running a learner a second time is refused unless `--force` is given, and a forced run adds a
+second line to the test log.

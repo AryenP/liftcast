@@ -286,6 +286,115 @@ Gate G8 bands for 30,000 pooled runs: coverage 94.68–95.32%, FPR 4.68–5.32%.
 Under stratified assignment the difference in means is analysed without a stratum adjustment, so its interval is conservative by design (coverage above 95%, FPR below 5%); the gate there only fails an estimator that is anti-conservative.
 <!-- END p5_table5 -->
 
+**Panel B: online-retail customers.** Units are the 5,878 customers of the UCI Online Retail II
+invoice data (1,067,371 lines, 2009-12-01 to 2011-12-09; the second worksheet repeats 22,523
+lines of the first, and one copy is kept). Lines without a customer id, cancellations and
+non-positive quantities or prices are dropped, leaving 791,045 sales lines, summed to a
+customer × Monday-week revenue panel of 106 weeks; returns are not netted. An experiment lasts
+8 weeks, the units are the customers with a purchase in the 26 weeks before the window, and the
+outcome is the unit's revenue in the window, zero if it did not buy. Nine windows from June 2010
+to October 2011 have 2,662-3,416 units each. Randomisation is complete 50/50 or stratified by
+rank-based decile of prior-26-week spend, 5,000 re-randomisations per window and design
+(`scripts/p5_panel_b.py`; the data cleaning and its counts are in `liftcast/data/retail.py` and
+`results/rows/p5_retail_fidelity.csv`).
+
+Covariates, all from weeks strictly before the window: prior 4, 8 and 26-week means; the same
+8 weeks a year earlier (available from the fifth window); CUPAC, a Tweedie LightGBM trained on
+earlier non-overlapping windows (available from the third); a per-customer AutoETS forecast on
+the prior 52 weeks, summed over the window; and zero-shot Chronos-Bolt (small) on the same 52
+weekly points, the mean of its deciles summed over the window. A customer with under four weeks
+of history gets their mean week times eight from both per-series forecasters. One choice was
+made after looking at the outcome: the first ETS specification let a trend be searched, gave
+negative 8-week sums for 15-22% of customers in a four-window check and a lower correlation
+with the outcome than the no-trend specification, and was replaced before the 5,000-run
+experiment. Estimates are unbiased either way; the ETS variance-reduction figures carry that
+caveat. The Lin row (forecast plus the prior-8-week mean) was not in the plan and is reported
+because it was run.
+
+<!-- BEGIN p5_table5b -->
+**Windows.** Units are customers with a purchase in the 26 weeks before the window; the outcome is each unit's revenue (GBP) in the 8-week window, zero if it did not buy.
+
+| Window | Units | New customers | Mean revenue | Median | Skewness | Share with no purchase | Revenue share of top 1% | Covariates available |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Jun 7–Aug 1, 2010 | 2,662 | 506 | 361 | 0 | 31.2 | 60% | 34% | forecast_chronos, forecast_ets, pre_mean_26w, pre_mean_4w, pre_mean_8w |
+| Aug 2–Sep 26, 2010 | 2,839 | 414 | 355 | 0 | 24.8 | 60% | 31% | forecast_chronos, forecast_ets, pre_mean_26w, pre_mean_4w, pre_mean_8w |
+| Sep 27–Nov 21, 2010 | 2,871 | 333 | 538 | 98 | 16.0 | 49% | 30% | direct_lgbm, forecast_chronos, forecast_ets, pre_mean_26w, pre_mean_4w, pre_mean_8w |
+| Nov 22, 2010–Jan 16, 2011 | 3,416 | 675 | 313 | 0 | 13.4 | 65% | 33% | direct_lgbm, forecast_chronos, forecast_ets, pre_mean_26w, pre_mean_4w, pre_mean_8w |
+| Jan 17–Mar 13, 2011 | 3,388 | 199 | 223 | 0 | 21.5 | 71% | 34% | direct_lgbm, forecast_chronos, forecast_ets, pre_mean_26w, pre_mean_4w, pre_mean_8w, seasonal_naive |
+| Mar 14–May 8, 2011 | 3,361 | 236 | 245 | 0 | 13.0 | 68% | 33% | direct_lgbm, forecast_chronos, forecast_ets, pre_mean_26w, pre_mean_4w, pre_mean_8w, seasonal_naive |
+| May 9–Jul 3, 2011 | 3,011 | 247 | 332 | 0 | 22.5 | 62% | 36% | direct_lgbm, forecast_chronos, forecast_ets, pre_mean_26w, pre_mean_4w, pre_mean_8w, seasonal_naive |
+| Jul 4–Aug 28, 2011 | 2,736 | 194 | 373 | 0 | 14.1 | 61% | 35% | direct_lgbm, forecast_chronos, forecast_ets, pre_mean_26w, pre_mean_4w, pre_mean_8w, seasonal_naive |
+| Aug 29–Oct 23, 2011 | 2,814 | 193 | 491 | 0 | 23.8 | 54% | 39% | direct_lgbm, forecast_chronos, forecast_ets, pre_mean_26w, pre_mean_4w, pre_mean_8w, seasonal_naive |
+
+**Complete randomisation** (9 windows × 5,000 re-randomisations; variance reduction, bias and units are means across the windows an estimator ran in, coverage and FPR are pooled over them)
+
+| Estimator | Windows | ρ | Variance reduction vs diff-in-means (range across windows) | Bias at δ = 1%, GBP | Coverage, δ = 1% | FPR, δ = 0 | Coverage, heterogeneous effect | Units for 80% power at δ = 1% |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Difference in means | 9 | — | 0 | -0.137 (9/9 windows within MC error) | 95.59% † | 4.40% | 95.58% | 7,879,946 |
+| CUPED, prior-8-week mean | 9 | 0.664 | 45.5% (16.4–56.5) | -0.089 (9/9 windows within MC error) | 95.63% † | 4.40% | 95.61% | 4,215,656 (47% fewer, same windows) |
+| CUPED, 4/8/26-week means | 9 | — | 63.5% (53.0–70.9) | -0.227 (9/9 windows within MC error) | 95.23% † | 4.77% | 95.24% | 2,829,396 (64% fewer, same windows) |
+| Same 8 weeks last year as covariate | 5 | 0.683 | 48.0% (34.2–66.2) | -0.065 (4/5 windows within MC error) | 95.54% † | 4.50% | 95.52% | 4,182,116 (51% fewer, same windows) |
+| CUPAC (LightGBM on pre-window features) | 7 | 0.703 | 50.4% (27.1–74.6) | -0.075 (7/7 windows within MC error) | 95.21% | 4.77% | 95.23% | 3,655,264 (52% fewer, same windows) |
+| Forecast as covariate (AutoETS per customer) | 9 | 0.655 | 45.1% (8.9–64.1) | -0.122 (9/9 windows within MC error) | 95.42% † | 4.56% | 95.44% | 4,222,888 (46% fewer, same windows) |
+| Forecast as covariate (Chronos, zero-shot) | 9 | 0.556 | 33.1% (6.4–56.4) | -0.223 (9/9 windows within MC error) | 95.50% † | 4.49% | 95.49% | 5,268,185 (33% fewer, same windows) |
+| Forecast + prior-8-week mean (Lin) | 9 | — | 45.2% (24.9–62.5) | +0.035 (9/9 windows within MC error) | 93.90% † | 6.10% | 93.90% | 4,246,584 (46% fewer, same windows) |
+
+Gate G8 bands (99% Monte Carlo band for each estimator's pooled runs): 45,000 runs: coverage 94.74–95.26%, FPR 4.74–5.26%; 35,000 runs: coverage 94.70–95.30%, FPR 4.70–5.30%; 25,000 runs: coverage 94.64–95.36%, FPR 4.64–5.36%. † = coverage outside the band at some δ in (0, 0.5%, 1%, 2%, 5%) or FPR outside its band:
+  Difference in means: coverage 95.60% at δ = 0%, coverage 95.59% at δ = 0.5%, coverage 95.59% at δ = 1%, coverage 95.56% at δ = 2%, coverage 95.52% at δ = 5%, FPR 4.40%
+  CUPED, prior-8-week mean: coverage 95.60% at δ = 0%, coverage 95.62% at δ = 0.5%, coverage 95.63% at δ = 1%, coverage 95.60% at δ = 2%, coverage 95.62% at δ = 5%, FPR 4.40%
+  CUPED, 4/8/26-week means: coverage 95.28% at δ = 5%
+  Same 8 weeks last year as covariate: coverage 95.50% at δ = 0%, coverage 95.52% at δ = 0.5%, coverage 95.54% at δ = 1%, coverage 95.50% at δ = 2%, coverage 95.47% at δ = 5%, FPR 4.50%
+  Forecast as covariate (AutoETS per customer): coverage 95.44% at δ = 0%, coverage 95.43% at δ = 0.5%, coverage 95.42% at δ = 1%, coverage 95.42% at δ = 2%, coverage 95.43% at δ = 5%, FPR 4.56%
+  Forecast as covariate (Chronos, zero-shot): coverage 95.51% at δ = 0%, coverage 95.50% at δ = 0.5%, coverage 95.50% at δ = 1%, coverage 95.49% at δ = 2%, coverage 95.47% at δ = 5%, FPR 4.49%
+  Forecast + prior-8-week mean (Lin): coverage 93.90% at δ = 0%, coverage 93.89% at δ = 0.5%, coverage 93.90% at δ = 1%, coverage 93.90% at δ = 2%, coverage 93.90% at δ = 5%, FPR 6.10%
+
+**Stratified randomisation** (9 windows × 5,000 re-randomisations; variance reduction, bias and units are means across the windows an estimator ran in, coverage and FPR are pooled over them)
+
+| Estimator | Windows | ρ | Variance reduction vs diff-in-means (range across windows) | Bias at δ = 1%, GBP | Coverage, δ = 1% | FPR, δ = 0 | Coverage, heterogeneous effect | Units for 80% power at δ = 1% |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Difference in means | 9 | — | 0 | +0.915 (7/9 windows within MC error) | 97.22% | 2.81% | 97.21% | 7,008,289 |
+| CUPED, prior-8-week mean | 9 | 0.664 | 40.2% (9.5–52.8) | +0.193 (9/9 windows within MC error) | 96.04% | 3.97% | 96.04% | 4,078,354 (42% fewer, same windows) |
+| CUPED, 4/8/26-week means | 9 | — | 59.1% (44.0–70.8) | +0.055 (9/9 windows within MC error) | 95.57% | 4.42% | 95.57% | 2,775,819 (60% fewer, same windows) |
+| Same 8 weeks last year as covariate | 5 | 0.683 | 43.3% (26.1–64.3) | +0.116 (5/5 windows within MC error) | 96.09% | 3.94% | 96.08% | 3,974,883 (47% fewer, same windows) |
+| CUPAC (LightGBM on pre-window features) | 7 | 0.703 | 45.3% (19.4–68.9) | +0.183 (7/7 windows within MC error) | 95.64% | 4.37% | 95.64% | 3,549,780 (47% fewer, same windows) |
+| Forecast as covariate (AutoETS per customer) | 9 | 0.655 | 39.9% (5.2–60.0) | +0.535 (8/9 windows within MC error) | 95.74% | 4.26% | 95.75% | 4,090,543 (42% fewer, same windows) |
+| Forecast as covariate (Chronos, zero-shot) | 9 | 0.556 | 28.0% (3.7–48.7) | +0.573 (8/9 windows within MC error) | 96.11% | 3.90% | 96.12% | 5,029,432 (28% fewer, same windows) |
+| Forecast + prior-8-week mean (Lin) | 9 | — | 39.1% (18.4–56.2) | +0.474 (8/9 windows within MC error) | 94.30% † | 5.69% | 94.30% | 4,152,476 (41% fewer, same windows) |
+
+Gate G8 bands (99% Monte Carlo band for each estimator's pooled runs): 45,000 runs: coverage 94.74–95.26%, FPR 4.74–5.26%; 35,000 runs: coverage 94.70–95.30%, FPR 4.70–5.30%; 25,000 runs: coverage 94.64–95.36%, FPR 4.64–5.36%. † = coverage outside the band at some δ in (0, 0.5%, 1%, 2%, 5%) or FPR outside its band:
+  Forecast + prior-8-week mean (Lin): coverage 94.31% at δ = 0%, coverage 94.30% at δ = 0.5%, coverage 94.30% at δ = 1%, coverage 94.31% at δ = 2%, coverage 94.32% at δ = 5%, FPR 5.69%
+
+Under stratified assignment the difference in means is analysed without a stratum adjustment, so its interval is conservative by design (coverage above 95%, FPR below 5%); the gate there only fails an estimator that is anti-conservative.
+<!-- END p5_table5b -->
+
+Within spend terciles the covariates explain 0.2-6% of the outcome variance for the lower two
+thirds and 27-60% for the top third. Among customers whose first purchase fell in the 8 weeks
+before the window, CUPAC reaches 23%, the prior-8-week mean 19% and the two forecasts 5-7%:
+
+<!-- BEGIN p5b_segments -->
+| Covariate | ρ², low spend | ρ², mid spend | ρ², high spend | ρ², new customers |
+|---|---:|---:|---:|---:|
+| CUPED, prior-8-week mean | 0.4% | 0.6% | 44.2% | 19.1% |
+| Same 8 weeks last year as covariate | 0.9% | 6.4% | 47.1% | — |
+| CUPAC (LightGBM on pre-window features) | 0.7% | 1.5% | 49.3% | 22.6% |
+| Forecast as covariate (AutoETS per customer) | 0.6% | 0.5% | 45.5% | 5.3% |
+| Forecast as covariate (Chronos, zero-shot) | 0.2% | 0.2% | 33.7% | 6.8% |
+| Prior 4-week mean | 0.4% | 0.4% | 26.8% | 9.8% |
+| Prior 26-week mean | 1.1% | 2.2% | 60.1% | 19.1% |
+
+Units are split into thirds by their revenue in the 26 weeks before each window; "new customers" are units whose first observed purchase falls in the 8 weeks before the window (mean 318 per window; purchases before 2009-12-01 are not in the data, so early windows count some returning customers as new). ρ² is the variance reduction a single covariate can deliver inside that group (mean over the windows in which the covariate exists; — = constant in the group).
+<!-- END p5b_segments -->
+
+Gate G8 on this panel: under complete randomisation only CUPAC stays inside the 99% band at
+every δ. The difference in means, CUPED and both forecast covariates over-cover (95.4-95.6%,
+false-positive rate 4.4-4.6%), and the Lin estimator under-covers (93.9%, 6.1%) under both
+designs. The over-coverage is on the conservative side and is reported as a failure of the band,
+not of validity. A hypothesis, not a measurement: with skewness 13-31 and about 3,000 units, the
+same large draws that move the estimate also move its standard error, and the Lin estimator's
+separate slope per arm is the one that does not self-correct. The units needed for 80% power at
+a 1% lift (2.8-7.9 million customer-windows) are extrapolations of the measured standard error
+far beyond the panel's size.
+
 ## 7. Forecast accuracy
 
 **WRMSSE.** For each of the 42,840 series, `RMSSE = sqrt(mean_h (y_h − ŷ_h)² / scale)` where
@@ -392,8 +501,14 @@ metric. Each learner is scored on the test split once, and every scoring is a li
 [`results/p6_test_log.csv`](../results/p6_test_log.csv); a second scoring needs `--force` and
 is logged too. The propensity is the design value 0.85. Qini and AUUC follow scikit-uplift's
 definitions, and G9 checks equality on 200,000 test rows with a heavily tied score, so tie
-handling is exercised. Intervals resample the 300 test buckets. Details and results:
-[UPLIFT.md](UPLIFT.md).
+handling is exercised. Intervals resample the 300 test buckets.
+
+The causal forest's settings were fixed before it ran and it was fitted on train buckets 0-71
+(1,005,821 users), the largest prefix of buckets that fits in memory. Policy curves and decile
+calibration are computed from the cached test scores, and each computation is also a line in the
+test log: the first cut deciles in file order, which puts one treatment arm on each side of a
+decile edge when scores tie, and the second ranks ties in a fixed pseudo-random order. Both lines
+are kept. Details and results: [UPLIFT.md](UPLIFT.md).
 
 ## 9. Empirical Bayes on Upworthy (gate G11)
 

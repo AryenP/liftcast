@@ -80,7 +80,9 @@ every estimator, so the reduction is not bought with a broken interval. A zero-s
 forecast, which loses to seasonal naive in Table 3, makes the best single covariate: CUPED
 absorbs its bias, and it cuts the units needed for 80% power by 27% against the prior 28-day
 mean. Most of that gain comes from the two windows around Christmas, where last month's sales
-are a poor guide.
+are a poor guide. On a second panel of 5,878 online-retail customers, where the median customer
+buys nothing in the window, the forecasts lose to a regression on three pre-period means (45%
+and 33% of the variance removed against 64%), and the write-up says why.
 
 <!-- BEGIN p5_headline -->
 **Complete randomisation** (6 windows × 5,000 re-randomisations; variance reduction, bias and units are means across windows, coverage and FPR are pooled)
@@ -104,10 +106,12 @@ Write-up: [docs/WRITEUP-bridge.md](docs/WRITEUP-bridge.md). Stratified assignmen
 
 ## More results
 
-- **Who the ad changes.** Four uplift learners trained on 9.8 million Criteo users all beat
-  random targeting by a wide margin on 4.2 million test users, and none beats another: every
-  paired Qini difference has a 95% interval that includes zero. Treating the top 20% keeps about
-  95% of the incremental visits. [docs/UPLIFT.md](docs/UPLIFT.md)
+- **Who the ad changes.** Four LightGBM uplift learners trained on 9.8 million Criteo users all
+  beat random targeting by a wide margin on 4.2 million test users, and none beats another: every
+  paired Qini difference has a 95% interval that includes zero. An honest causal forest fitted on
+  a tenth of the users lands just below. Treating the top 20% keeps about 95% of the incremental
+  visits. The X- and DR-learners' predicted uplifts are calibrated by decile (slopes 1.03 and
+  1.04); the transformed outcome overstates its top decile by half. [docs/UPLIFT.md](docs/UPLIFT.md)
 - **The winner's curse in 17,698 headline tests.** The best of several Upworthy headlines
   measures about twice the lift that an independent half of its traffic shows. A preregistered
   empirical-Bayes posterior mean cuts that prediction error by 38.0% (95% CI 36.9-38.9).
@@ -223,8 +227,8 @@ Model and dataset licences are listed in full in [NOTICE](NOTICE).
 - Three gates fail (G3, G4, G5). Each failure is measured, explained and left visible in
   [docs/METHOD.md](docs/METHOD.md) rather than tuned away.
 - Not built: hierarchical reconciliation, neural forecasters, foundation models other than
-  Chronos-Bolt, a causal forest, a bandit-versus-A/B simulation, a second bridge panel
-  (online-retail customers), and the core-scaling and foundation-model throughput benchmarks.
+  Chronos-Bolt, a bandit-versus-A/B simulation, and the core-scaling and foundation-model
+  throughput benchmarks.
   The LightGBM Tweedie power was fixed at 1.1, not searched.
 
 ## Contributing

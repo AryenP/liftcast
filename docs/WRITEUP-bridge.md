@@ -112,6 +112,57 @@ correlation with the outcome of any single covariate, 0.936. CUPED regresses the
 covariate, so a forecast that's 16% low everywhere is exactly as useful as one that's right.
 WRMSSE punishes that bias. CUPED absorbs it in θ.
 
+## The second panel, where the forecast loses
+
+I ran the same experiment on 5,878 customers of a UK online retailer (the UCI Online Retail II
+invoices), with revenue over 8 weeks as the outcome, in nine windows between June 2010 and
+October 2011 of about 3,000 customers each. This panel is nothing like M5. The median customer
+buys nothing in the window, the top 1% of customers carry a third of the revenue, and skewness
+runs from 13 to 31.
+
+Here the forecasts lose. A per-customer AutoETS forecast removes 45.1% of the variance and
+zero-shot Chronos 33.1%, against 45.5% for the plain prior-8-week mean and 63.5% for a
+regression on the 4, 8 and 26-week means. CUPAC gets 50.4%. The best covariate on this panel is
+the cheapest one.
+
+<!-- BEGIN p5b_headline -->
+**Complete randomisation** (9 windows × 5,000 re-randomisations; variance reduction, bias and units are means across the windows an estimator ran in, coverage and FPR are pooled over them)
+
+| Estimator | Windows | ρ | Variance reduction vs diff-in-means (range across windows) | Bias at δ = 1%, GBP | Coverage, δ = 1% | FPR, δ = 0 | Coverage, heterogeneous effect | Units for 80% power at δ = 1% |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Difference in means | 9 | — | 0 | -0.137 (9/9 windows within MC error) | 95.59% † | 4.40% | 95.58% | 7,879,946 |
+| CUPED, prior-8-week mean | 9 | 0.664 | 45.5% (16.4–56.5) | -0.089 (9/9 windows within MC error) | 95.63% † | 4.40% | 95.61% | 4,215,656 (47% fewer, same windows) |
+| CUPED, 4/8/26-week means | 9 | — | 63.5% (53.0–70.9) | -0.227 (9/9 windows within MC error) | 95.23% † | 4.77% | 95.24% | 2,829,396 (64% fewer, same windows) |
+| Same 8 weeks last year as covariate | 5 | 0.683 | 48.0% (34.2–66.2) | -0.065 (4/5 windows within MC error) | 95.54% † | 4.50% | 95.52% | 4,182,116 (51% fewer, same windows) |
+| CUPAC (LightGBM on pre-window features) | 7 | 0.703 | 50.4% (27.1–74.6) | -0.075 (7/7 windows within MC error) | 95.21% | 4.77% | 95.23% | 3,655,264 (52% fewer, same windows) |
+| Forecast as covariate (AutoETS per customer) | 9 | 0.655 | 45.1% (8.9–64.1) | -0.122 (9/9 windows within MC error) | 95.42% † | 4.56% | 95.44% | 4,222,888 (46% fewer, same windows) |
+| Forecast as covariate (Chronos, zero-shot) | 9 | 0.556 | 33.1% (6.4–56.4) | -0.223 (9/9 windows within MC error) | 95.50% † | 4.49% | 95.49% | 5,268,185 (33% fewer, same windows) |
+| Forecast + prior-8-week mean (Lin) | 9 | — | 45.2% (24.9–62.5) | +0.035 (9/9 windows within MC error) | 93.90% † | 6.10% | 93.90% | 4,246,584 (46% fewer, same windows) |
+
+Gate G8 bands (99% Monte Carlo band for each estimator's pooled runs): 45,000 runs: coverage 94.74–95.26%, FPR 4.74–5.26%; 35,000 runs: coverage 94.70–95.30%, FPR 4.70–5.30%; 25,000 runs: coverage 94.64–95.36%, FPR 4.64–5.36%. † = coverage outside the band at some δ in (0, 0.5%, 1%, 2%, 5%) or FPR outside its band:
+  Difference in means: coverage 95.60% at δ = 0%, coverage 95.59% at δ = 0.5%, coverage 95.59% at δ = 1%, coverage 95.56% at δ = 2%, coverage 95.52% at δ = 5%, FPR 4.40%
+  CUPED, prior-8-week mean: coverage 95.60% at δ = 0%, coverage 95.62% at δ = 0.5%, coverage 95.63% at δ = 1%, coverage 95.60% at δ = 2%, coverage 95.62% at δ = 5%, FPR 4.40%
+  CUPED, 4/8/26-week means: coverage 95.28% at δ = 5%
+  Same 8 weeks last year as covariate: coverage 95.50% at δ = 0%, coverage 95.52% at δ = 0.5%, coverage 95.54% at δ = 1%, coverage 95.50% at δ = 2%, coverage 95.47% at δ = 5%, FPR 4.50%
+  Forecast as covariate (AutoETS per customer): coverage 95.44% at δ = 0%, coverage 95.43% at δ = 0.5%, coverage 95.42% at δ = 1%, coverage 95.42% at δ = 2%, coverage 95.43% at δ = 5%, FPR 4.56%
+  Forecast as covariate (Chronos, zero-shot): coverage 95.51% at δ = 0%, coverage 95.50% at δ = 0.5%, coverage 95.50% at δ = 1%, coverage 95.49% at δ = 2%, coverage 95.47% at δ = 5%, FPR 4.49%
+  Forecast + prior-8-week mean (Lin): coverage 93.90% at δ = 0%, coverage 93.89% at δ = 0.5%, coverage 93.90% at δ = 1%, coverage 93.90% at δ = 2%, coverage 93.90% at δ = 5%, FPR 6.10%
+<!-- END p5b_headline -->
+
+The weak windows show why. In the two where the forecasts did worst, the largest single forecast
+belonged to a customer whose only history was one large first order in the week before the
+window. Both forecasters extrapolate one week into eight weeks of the same, and the customer
+bought nothing. The 8-week mean divides that order by eight. Among customers whose first purchase
+fell in the 8 weeks before the window, the mean explains 19% of the outcome variance and the
+forecasts 5 to 7%.
+
+The intervals behaved differently too. Pooled over 45,000 runs, the difference in means, CUPED
+and both forecast covariates covered 95.4 to 95.6% of the time, above the 99% band's 95.26%, and
+the Lin estimator covered 93.9% with a 6.1% false-positive rate. On M5 every one of these stayed
+inside the band. So gate G8 fails here for seven of eight estimators, six of them on the safe
+side. My reading, which the tables don't test, is that with 3,000 units and this much skew a
+single large buyer moves the estimate and its standard error together.
+
 ## Running it for real
 
 The forecast has to be frozen at the start of the experiment and logged per unit, because a
@@ -132,8 +183,11 @@ average in both halves.
 
 The effects are injected multiplicatively into historical windows, which a real treatment
 isn't, and nothing models interference, like a promoted item stealing sales from its shelf
-neighbours. I also planned a second panel of online-retail customers, where new customers would
-have no history at all, and didn't build it.
+neighbours. On the retail panel I switched the ETS specification once after seeing that the
+trend-searching version gave negative forecasts to a fifth of the customers, and I looked at the
+outcome while deciding; the estimates stay unbiased, but the ETS row's 45.1% is the second
+specification I tried. I don't know whether a forecaster that treated first-time buyers
+differently would catch the 26-week mean there.
 
 > **If you only read this**
 > - On 30,490 Walmart item-stores, a zero-shot Chronos forecast removed 87.7% of the variance as a CUPED covariate, against 83.1% for the prior 28-day mean.
@@ -141,3 +195,4 @@ have no history at all, and didn't build it.
 > - Most of the gain is in the two windows around Christmas, where last month's sales are a poor guide.
 > - Chronos loses to seasonal naive as a forecaster (WRMSSE 1.040 against 0.847) and still made the best single covariate, because CUPED absorbs bias and scale.
 > - Regressing on three past means does almost as well (87.5%), so use a forecast if you have one; don't build one for this.
+> - On 5,878 online-retail customers with heavy-tailed revenue the forecasts lost: 45.1% (ETS) and 33.1% (Chronos) against 63.5% for the three-mean regression, and most intervals over-covered.
