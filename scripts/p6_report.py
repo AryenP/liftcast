@@ -1,8 +1,10 @@
 """Table 6, the Qini-curve plot and the two findings of P6, built from ``results/rows`` only.
 
-Reads ``results/rows/p6_criteo_<learner>.csv`` and ``results/rows/p6_criteo_paired.csv``; no
-data set, model or cache is touched. Writes ``results/tables/p6_table6.md``,
-``results/tables/p6_findings.md`` and ``results/plots/p6_qini_curves.png``.
+Reads ``results/rows/p6_criteo_<learner>.csv``, ``results/rows/p6_criteo_paired.csv`` and the
+policy-curve / calibration rows ``results/rows/p6_curves*.csv``; no data set, model or cache is
+touched. Writes ``results/tables/p6_table6.md``, ``results/tables/p6_findings.md``,
+``results/tables/p6_calibration.md`` and the plots ``p6_qini_curves.png``, ``p6_policy_curve.png``
+and ``p6_cate_calibration.png`` under ``results/plots``.
 """
 
 from __future__ import annotations
@@ -11,18 +13,21 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+import re
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from liftcast.data.paths import RESULTS
 
-ORDER = ["T", "TO", "X", "DR", "S", "R", "random"]
+ORDER = ["T", "TO", "X", "DR", "CF", "S", "R", "random"]
 NAMES = {
     "T": "T-learner",
     "TO": "Transformed outcome",
     "X": "X-learner",
     "DR": "DR-learner",
+    "CF": "Causal forest",
     "S": "S-learner",
     "R": "R-learner",
     "random": "Random targeting",
@@ -32,6 +37,7 @@ COLORS = {
     "TO": "#E69F00",
     "X": "#009E73",
     "DR": "#D55E00",
+    "CF": "#882255",
     "S": "#CC79A7",
     "R": "#56B4E9",
     "random": "#666666",
@@ -39,7 +45,7 @@ COLORS = {
 RANKED_BY = {"qini": "Qini", "auuc": "AUUC", "policy_top20": "policy value (top 20%)"}
 
 
-def load() -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+def load() -> tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]:
     rows = RESULTS / "rows"
     per = {
         name: pd.read_csv(rows / f"p6_criteo_{name}.csv")
@@ -48,7 +54,11 @@ def load() -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
     }
     if "T" not in per:
         raise SystemExit("run scripts/p6_criteo.py --learner T first")
-    return per, pd.read_csv(rows / "p6_criteo_paired.csv")
+    curve_files = sorted(rows.glob("p6_curves*.csv"))
+    curves = (
+        pd.concat([pd.read_csv(f) for f in curve_files], ignore_index=True) if curve_files else pd.DataFrame()
+    )
+    return per, pd.read_csv(rows / "p6_criteo_paired.csv"), curves
 
 
 def scalar(df: pd.DataFrame, metric: str) -> pd.Series:
@@ -97,6 +107,16 @@ def table6(per: dict[str, pd.DataFrame]) -> str:
             f"| {scalar(df, 'train_wall_s')['value']:.0f} s | {scalar(df, 'qini')['peak_rss_mb']:.0f} MiB "
             f"| {n_train:,} |"
         )
+    if "CF" in per:
+        n_train = int(scalar(per["CF"], "n_train")["value"])
+        found = re.search(r"train buckets (\d+-\d+)", str(scalar(per["CF"], "qini")["notes"]))
+        where = f" (train buckets {found.group(1)})" if found else ""
+        lines += [
+            "",
+            f"The causal forest (EconML 0.17.1 `grf.CausalForest`, 200 honest trees, hyperparameters fixed in "
+            f"advance) was fitted on {n_train:,} train users{where}, not the whole train split, so its train wall "
+            "time and peak RAM are not comparable with the other rows.",
+        ]
     return "\n".join(lines) + "\n"
 
 
@@ -235,14 +255,164 @@ def plot(per: dict[str, pd.DataFrame]) -> None:
     plt.close(fig)
 
 
+def curve_learners(curves: pd.DataFrame) -> list[str]:
+    present = set(curves["estimator_or_model"]) if len(curves) else set()
+    return [name for name in ORDER if name in present]
+
+
+def curve_values(curves: pd.DataFrame, name: str, prefix: str) -> pd.DataFrame:
+    """Rows of one learner whose metric starts with ``prefix``, in window order."""
+    hit = curves[(curves["estimator_or_model"] == name) & curves["metric"].str.startswith(prefix)]
+    return hit.sort_values("window")
+
+
+def plot_policy_curve(curves: pd.DataFrame) -> None:
+    """Policy value against targeting depth: absolute (left) and relative to treat-all (right)."""
+    learners = curve_learners(curves)
+    if not learners:
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), constrained_layout=True)
+    first = curves[curves["estimator_or_model"] == learners[0]].set_index("metric")
+    treat_all, treat_none = (first.loc[f"policy_value_{n}", "value"] for n in ("treat_all", "treat_none"))
+    for name in learners:
+        rows = curve_values(curves, name, "policy_value_top")
+        x = 100 * rows["window"].to_numpy(dtype=float)
+        value, low, high = (rows[c].to_numpy(dtype=float) for c in ("value", "ci_low", "ci_high"))
+        style = {"color": COLORS[name], "lw": 1.6, "ls": "--" if name == "random" else "-"}
+        axes[0].plot(x, value, label=NAMES[name], **style)
+        axes[0].fill_between(x, low, high, color=COLORS[name], alpha=0.12, lw=0)
+        if name != "random":
+            axes[1].plot(x, value - treat_all, label=NAMES[name], **style)
+            axes[1].fill_between(x, low - treat_all, high - treat_all, color=COLORS[name], alpha=0.12, lw=0)
+    axes[0].axhline(treat_all, color="black", lw=0.8, ls=":", label=f"Treat all ({treat_all:.2f})")
+    axes[0].axhline(treat_none, color="black", lw=0.8, ls="-.", label=f"Treat none ({treat_none:.2f})")
+    axes[1].axhline(0, color="black", lw=0.8, ls=":")
+    axes[0].set_ylabel("IPW visits per 1,000 users under the policy")
+    axes[1].set_ylabel("Policy value minus treat-all (visits per 1,000 users)")
+    axes[1].set_title("Fitted learners only", fontsize=9)
+    for ax in axes:
+        ax.set_xlabel("Share of users treated, highest predicted uplift first (%)")
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(alpha=0.25, lw=0.5)
+    axes[0].legend(frameon=False, fontsize=8, loc="center right")
+    fig.suptitle(
+        "Criteo test buckets 700-999: value of treating the top k% by predicted uplift, 95% bucket-bootstrap bands",
+        fontsize=10,
+    )
+    out = RESULTS / "plots" / "p6_policy_curve.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=160)
+    plt.close(fig)
+
+
+def plot_calibration(curves: pd.DataFrame) -> None:
+    """Observed against predicted uplift per decile, with the identity line; all deciles and a zoom."""
+    learners = [name for name in curve_learners(curves) if name != "random"]
+    if not learners:
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), constrained_layout=True)
+    for name in learners:
+        pred = curve_values(curves, name, "calib_decile_").query(
+            "metric.str.endswith('_pred')", engine="python"
+        )
+        obs = curve_values(curves, name, "calib_decile_").query(
+            "metric.str.endswith('_obs')", engine="python"
+        )
+        x = pred["value"].to_numpy(dtype=float)
+        y, low, high = (obs[c].to_numpy(dtype=float) for c in ("value", "ci_low", "ci_high"))
+        for ax in axes:
+            ax.errorbar(
+                x,
+                y,
+                yerr=[y - low, high - y],
+                fmt="o-",
+                ms=3.5,
+                lw=1.0,
+                capsize=2,
+                color=COLORS[name],
+                label=NAMES[name],
+            )
+    limit = 0.012
+    for ax, span in zip(axes, (None, limit), strict=True):
+        lo, hi = ax.get_xlim() if span is None else (-span, span)
+        lo, hi = min(lo, ax.get_ylim()[0]), max(hi, ax.get_ylim()[1])
+        if span is not None:
+            lo, hi = -span, span
+        ax.plot([lo, hi], [lo, hi], color="black", lw=0.8, ls=":", label="Observed = predicted")
+        ax.set_xlim(lo, hi)
+        ax.set_ylim(lo, hi)
+        ax.set_xlabel("Mean predicted uplift in the decile (visit probability)")
+        ax.set_ylabel("Observed uplift: treated minus control visit rate")
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(alpha=0.25, lw=0.5)
+    axes[0].set_title("All ten deciles", fontsize=9)
+    axes[1].set_title(f"Zoom: |uplift| < {limit}", fontsize=9)
+    axes[0].legend(frameon=False, fontsize=8)
+    fig.suptitle(
+        "Criteo test buckets 700-999: CATE calibration by decile of predicted uplift, 95% bucket-bootstrap bars",
+        fontsize=10,
+    )
+    out = RESULTS / "plots" / "p6_cate_calibration.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=160)
+    plt.close(fig)
+
+
+def calibration_table(curves: pd.DataFrame) -> str:
+    learners = curve_learners(curves)
+    if not learners:
+        return "No calibration rows yet: run scripts/p6_curves.py.\n"
+    first = curves[curves["estimator_or_model"] == learners[0]].set_index("metric")
+    overall = first.loc["calib_overall_obs"]
+    n_test = int(first["n"].iloc[0])
+    lines = [
+        f"CATE calibration on Criteo test buckets 700-999 (n = {n_test:,}). Users are split into ten "
+        "equal-count deciles of predicted uplift (decile 1 = highest predicted; tied scores ranked in a fixed "
+        "pseudo-random order). Observed uplift in a decile is the treated minus the control visit rate. "
+        "Slope: least-squares fit of observed on predicted across the deciles, weighted by users "
+        "(1 = calibrated). Intervals are 95% bucket bootstrap (1,000 replicates).",
+        f"Treat-all's average uplift (treated minus control visit rate over all test users) is "
+        f"{overall['value']:.4f} ({overall['ci_low']:.4f}, {overall['ci_high']:.4f}).",
+        "",
+        "| Learner | Slope (95% CI) | Intercept | Decile 1: predicted / observed (95% CI) | Worst decile gap "
+        "|observed - predicted| | First decile with observed uplift below treat-all's average |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name in learners:
+        rows = curves[curves["estimator_or_model"] == name].set_index("metric")
+        slope, intercept = rows.loc["calib_slope"], rows.loc["calib_intercept"]
+        top_pred, top_obs = rows.loc["calib_decile_01_pred"], rows.loc["calib_decile_01_obs"]
+        worst = rows.loc["calib_worst_gap"]
+        below = rows.loc["calib_first_decile_below_overall", "value"]
+        below_text = "none" if pd.isna(below) else f"decile {int(below)}"
+        lines.append(
+            f"| {NAMES[name]} | {slope['value']:.3f} ({slope['ci_low']:.3f}, {slope['ci_high']:.3f}) "
+            f"| {intercept['value']:+.4f} | {top_pred['value']:.4f} / {top_obs['value']:.4f} "
+            f"({top_obs['ci_low']:.4f}, {top_obs['ci_high']:.4f}) "
+            f"| {worst['value']:.4f} (decile {int(worst['window'])}) | {below_text} |"
+        )
+    if "random" in learners:
+        lines += [
+            "",
+            "Random targeting's score is a uniform draw, not an uplift, so its predicted column is the mean of "
+            "that draw and its slope is near zero by construction; it is kept as the reference and left off the "
+            "calibration plot.",
+        ]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
-    per, pairs = load()
+    per, pairs, curves = load()
     tables = RESULTS / "tables"
     (tables / "p6_table6.md").write_text(table6(per))
     (tables / "p6_findings.md").write_text(findings(per, pairs))
+    (tables / "p6_calibration.md").write_text(calibration_table(curves))
     plot(per)
+    plot_policy_curve(curves)
+    plot_calibration(curves)
     print((tables / "p6_table6.md").read_text())
     print((tables / "p6_findings.md").read_text())
+    print((tables / "p6_calibration.md").read_text())
 
 
 if __name__ == "__main__":

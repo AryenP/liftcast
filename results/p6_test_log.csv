@@ -4,3 +4,6 @@ timestamp,learner,config_hash,outcome,commit,n_train,n_test
 2026-12-15T04:59:41+00:00,X,8b90615a3b,visit,39cc6f6,9782309,4197283
 2026-12-15T04:59:57+00:00,DR,8ae184a73f,visit,39cc6f6,9782309,4197283
 2026-12-15T05:00:03+00:00,random,c3a784f73b,visit,39cc6f6,0,4197283
+2026-12-16T06:50:05+00:00,"curves(T,TO,X,DR,random)",d7953a2dec,visit,a509d45,0,4197283
+2026-12-16T11:07:28+00:00,"curves(T,TO,X,DR,random)",3767db26eb,visit,e98b371,0,4197283
+2026-12-16T11:08:41+00:00,CF,37c9adec8b,visit,e98b371,1005821,4197283

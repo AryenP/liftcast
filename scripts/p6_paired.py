@@ -21,7 +21,7 @@ from liftcast.report.record import peak_rss_mb, record
 PROPENSITY = 0.85  # design value, as in scripts/p6_criteo.py
 N_BOOT, BOOT_SEED = 1000, 0
 CACHE = DATA_ROOT / "cache" / "p6"
-ORDER = ["T", "TO", "X", "DR", "S", "R", "random"]
+ORDER = ["T", "TO", "X", "DR", "CF", "S", "R", "random"]
 METRICS = ["qini", "auuc", "uplift@10", "policy_top20", "captured_top20"]
 
 
