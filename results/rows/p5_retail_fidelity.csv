@@ -1,0 +1,12 @@
+phase,dataset,subset,n,estimator_or_model,metric,value,ci_low,ci_high,sims,seed_start,seed_end,window,tier,backend,wall_s,peak_rss_mb,commit,timestamp,notes
+P5,online_retail_ii,cleaning,1067371,data,lines_in,1067371.0,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,"invoice lines in the xlsx, both sheets"
+P5,online_retail_ii,cleaning,1067371,data,sheet_overlap_lines_dropped,22523.0,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,"second-sheet copies of the first sheet's last nine days (2010-12-01 to 2010-12-09), identical line for line; one copy kept"
+P5,online_retail_ii,cleaning,1067371,data,cancellation_lines,19165.0,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,"Invoice starts with C; kept in returns.parquet, not in the customer panel"
+P5,online_retail_ii,cleaning,1067371,data,missing_customer_id_lines,234568.0,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,"non-cancellation lines without a customer id, dropped"
+P5,online_retail_ii,cleaning,1067371,data,nonpositive_quantity_or_price_lines,70.0,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,"non-cancellation lines with a customer id and quantity <= 0 or price <= 0, dropped"
+P5,online_retail_ii,cleaning,1067371,data,kept_lines,791045.0,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,sales lines summed into the customer x week panel
+P5,online_retail_ii,cleaning,1067371,data,exact_duplicate_lines_kept,11620.0,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,kept lines identical to another kept line in every column; not removed
+P5,online_retail_ii,cleaning,1067371,data,customers,5878.0,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,distinct customer ids in the kept lines
+P5,online_retail_ii,cleaning,1067371,data,invoices,36969.0,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,distinct invoices in the kept lines
+P5,online_retail_ii,cleaning,1067371,data,revenue_total,17431551.177999996,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,sum of quantity * price over the kept lines (GBP)
+P5,online_retail_ii,cleaning,1067371,data,weeks,106.0,,,,,,,big (>= 32 GB),,,,a509d45,2026-12-16T11:05:09+00:00,"Monday-start weeks from the first to the last kept line; the first and last weeks are partial (data start Tue 2009-12-01, end Fri 2011-12-09); weeks 2009-11-30 to 2011-12-05"
