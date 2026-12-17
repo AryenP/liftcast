@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import subprocess
 
 import pandas as pd
@@ -120,8 +121,10 @@ def build(results: pd.DataFrame) -> None:
             entries = list(csv.DictReader(handle))
         per_model = pd.Series([e["model"] for e in entries]).value_counts()
         repeat = per_model[per_model > 1]
-        # A family is the model name before its first underscore (LGBM_nonrec, LGBM_rec -> LGBM).
-        per_family = pd.Series([e["model"].split("_")[0] for e in entries]).value_counts()
+        # A family is the model name before its first underscore, without a version digit
+        # (LGBM_nonrec, LGBM_rec -> LGBM; Chronos_bolt_small, Chronos3_small -> Chronos).
+        families = [re.sub(r"\d+$", "", e["model"].split("_")[0]) for e in entries]
+        per_family = pd.Series(families).value_counts()
         multi = ", ".join(f"{fam} {n} times" for fam, n in per_family[per_family > 1].items())
         rows.append(("G6", "Every look at the M5 evaluation window is logged", "pass",
                      f"{len(entries)} logged runs over {len(per_model)} models"

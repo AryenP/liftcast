@@ -157,10 +157,14 @@ window. Both forecasters extrapolate one week into eight weeks of the same, and 
 bought nothing. Drop that one customer and the ETS forecast's correlation with the outcome goes
 from 0.53 to 0.69 in the window starting 22 November 2010 and from 0.30 to 0.68 in the one
 starting 17 January 2011, while the 8-week mean's barely moves (0.72 to 0.72, 0.72 to 0.75),
-because it divides that order by eight. In the other seven windows the top-forecast customer
-isn't a first-time buyer, and dropping them changes little or lowers the correlation
-(`results/tables/p5b_coldstart.md`). Among customers whose first purchase fell in the 8 weeks
-before the window, the mean explains 19% of the outcome variance and the forecasts 5 to 7%.
+because it divides that order by eight. In the other seven windows ETS's top customer is a
+regular, and dropping them changes little or lowers the correlation
+(`results/tables/p5b_coldstart.md`). Chronos has two more windows of the same shape that the
+table's flag misses: in the one starting 4 July 2011 its largest forecast went to a customer
+with one order, four weeks before the window, exactly where my cold-start cutoff of under four
+weeks stops, and dropping that one customer takes its correlation from 0.41 to 0.78. Among
+customers whose first purchase fell in the 8 weeks before the window, the mean explains 19% of
+the outcome variance and the forecasts 5 to 7%.
 
 The intervals behaved differently too. Pooled over 45,000 runs, the difference in means, CUPED
 and both forecast covariates covered 95.4 to 95.6% of the time, above the 99% band's 95.26%, and

@@ -40,3 +40,6 @@ All notable changes to this project are documented here. The format follows
   spend-stratified randomisation.
 - Core-scaling benchmark for LightGBM and AutoETS; M5 fan charts, coverage against nominal
   and Upworthy prior plots.
+- A second, recorded round of M5 model selection over every model registered after round 1,
+  its five evaluation runs logged next to round 1's seven, and a training-data leakage table for
+  the pretrained models. Foundation-model throughput table (`docs/BENCHMARKS.md`).

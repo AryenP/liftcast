@@ -67,6 +67,26 @@ compared with the user-level test here.
 return p-values identical to NumPy's, a relative difference of 0.0. That includes MLX in float32,
 because the sums are integers below 2^24 and float32 holds those exactly.
 
+## Foundation-model throughput
+
+How fast the pretrained Chronos checkpoints forecast the series of a store, on the Apple GPU (MPS)
+and on the CPU; `scripts/p7_fm_throughput.py` measures it on an otherwise idle machine.
+
+<!-- BEGIN p7_fm_throughput -->
+_not yet measured_
+<!-- END p7_fm_throughput -->
+
+## Scaling with cores
+
+Wall time of a LightGBM fit and of AutoETS against the thread count, each run in a fresh process;
+`scripts/p9_scaling.py` measures it on an otherwise idle machine.
+
+<!-- BEGIN p9_scaling -->
+_not yet measured_
+<!-- END p9_scaling -->
+
+![Core scaling](../results/plots/p9_scaling.png)
+
 ## Limits
 
 - One machine and one population. Other chips, with different memory bandwidth, will give

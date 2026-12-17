@@ -386,9 +386,11 @@ before the window, CUPAC reaches 23%, the prior-8-week mean 19% and the two fore
 Units are split into thirds by their revenue in the 26 weeks before each window; "new customers" are units whose first observed purchase falls in the 8 weeks before the window (mean 318 per window; purchases before 2009-12-01 are not in the data, so early windows count some returning customers as new). ρ² is the variance reduction a single covariate can deliver inside that group (mean over the windows in which the covariate exists; — = constant in the group).
 <!-- END p5b_segments -->
 
-The forecasts' weak windows trace to first-time buyers. `scripts/p5_panel_b_coldstart.py`
-recomputes each covariate's correlation with the outcome after dropping the single unit with the
-largest forecast:
+The ETS forecast's two weakest windows trace to one first-time buyer each; the table's flag
+covers the ETS top unit only, and the Chronos forecast's weak window starting 4 July 2011 has
+the same shape with a unit whose single order fell four weeks before the window, just outside
+the cold-start rule. `scripts/p5_panel_b_coldstart.py` recomputes each covariate's correlation
+with the outcome after dropping the single unit with the largest forecast:
 
 <!-- BEGIN p5b_coldstart -->
 **Cold-start units.** A cold-start unit is a unit whose first observed purchase falls in the 8 weeks before the window and fewer than 4 weeks before its start (the ETS forecaster fits no model to a series this short: mean of the observed weeks times 8). ρ is the Pearson correlation of the covariate with the window outcome, over all units and after removing the single unit with the largest value of the named forecast; the last column says whether that unit for ETS is a cold-start unit and whether it bought nothing in the window.
@@ -459,11 +461,25 @@ their developers on public corpora, so for them the question is whether M5 was i
 | Model | Pretraining corpus | What the developers say about M5 | Checked here? |
 |---|---|---|---|
 | Chronos-Bolt (small) | the Chronos paper's corpus (Ansari et al., 2024) | the model card says the model had no exposure to the 27 datasets of that paper's zero-shot benchmark, and the paper's Table 3 lists M5 among them | No. We rely on the card. |
-| Chronos-3 (small) | real and synthetic data with a training cutoff of 2025-01-15; the sources listed include the `autogluon/chronos_datasets` collection, which holds M5 | the model card: "We removed from the training data every series used for evaluation in fev-bench and TIME, both their train and test portions", and "Series were matched by their values, not only by item IDs." fev-bench's task list (`autogluon/fev`, `benchmarks/fev_bench/tasks.yaml`) includes M5 at daily, weekly and monthly frequency | No. The card does not say whether the value matching was exact, and we rely on it. |
+| Chronos-3 (small) | real and synthetic data with a training cutoff of 2025-01-15; the listed sources include the `autogluon/chronos_datasets` collection, which has an `m5` subset of 30.5k rows (M5 has 30,490 item-stores) | the card never names M5. It says every series used for evaluation in fev-bench and TIME was removed from the training data, train and test portions alike, and that "Series were matched by their values, not only by item IDs." The link to M5 is ours: fev-bench's task list (`autogluon/fev`, `benchmarks/fev_bench/tasks.yaml`, read in part) has M5 tasks at daily, weekly and monthly frequency | No. Whether the `m5` subset was in the pretraining mix, and whether the value matching was exact, is not stated; we rely on the card. |
 | LightGBM, AutoETS, NHITS, baselines | none; fitted in this repository | n/a | Yes, by construction. |
 
-**Round 2 of model selection.** See the protocol paragraph above and
-[`results/m5_selection.json`](../results/m5_selection.json).
+**Models added in round 2.** `Chronos3_small` is `amazon/chronos-3-small` (chronos-forecasting
+3.0.0) run zero-shot on the last 512 days of each item-store, in batches of 128 in float32, with
+cross-learning off and the library's context upsampling and symmetric averaging on; the point
+forecast is the mean of its nine deciles, clipped at zero, the same convention as
+`Chronos_bolt_small`. `Chronos3_small_cov` passes the same model six covariates with their known
+future values: sell price, weekday, month, the SNAP flag, and event name and type as categoricals.
+`NHITS` is one neuralforecast 3.4.1 NHITS network for all 30,490 series: 364 days of input, three
+identity stacks of one block with 512-unit MLPs, pooling kernels (2, 2, 1) and frequency
+downsampling (4, 2, 1), robust per-window scaling, 2,000 steps of batch 256 at learning rate
+1e-3, seed 0, trained on the 365 target days before each origin, with price, listing, weekday,
+month, event and SNAP as future covariates and store, department, category and state as static
+ones; the point forecast is the mean of the fitted distribution, and there is no validation set
+or early stopping. Its loss was fixed in advance as Tweedie (power 1.1). That run collapsed to an
+all-zero forecast on store CA_1 at the d_1913 origin, and the one change made was the loss, to
+Poisson, recorded in the configuration as `chosen_on` with no other comparison. `NHITS_perstore`
+(ten networks, 500 steps each) is registered but was not backtested.
 
 **Reconciliation.** Hierarchical reconciliation was tested on BT1-BT4 with the `LGBM_nonrec`
 and `LGBM_blend` item-store forecasts as the bottom level and AutoETS forecasts of the 12,350
@@ -506,23 +522,23 @@ Round 2 candidates were built after the round 1 evaluation scores were known; th
 | LGBM_nonrec | 1 | LightGBM, Tweedie loss, lags of 28-56 days, all 28 days at once | 0.6411 | 0.6330 | 0.6030 | 1235 s (4 backtests), 127 s (final fit) | 9.2 GiB |
 | LGBM_rec | 1 | LightGBM, Tweedie loss, lags of 1-28 days, one day at a time | 0.7272 | 0.5223 | 0.8775 | 895 s (4 backtests), 173 s (final fit) | 9.8 GiB |
 | **LGBM_blend** | 1, 2 | average of the two LightGBM forecasts | 0.6067 | 0.5342 | 0.6674 | 3 s (4 backtests), 0 s (final fit) | 4.9 GiB |
-| Chronos3_small | 2 | zero-shot foundation model (Chronos-3 small), mean of its deciles | 1.0663 | 1.0938 | n/a | 1471 s (4 backtests) | 2.8 GiB |
+| Chronos3_small | 2 | zero-shot foundation model (Chronos-3 small), mean of its deciles | 1.0663 | 1.0938 | 0.9043 | 1471 s (4 backtests), 282 s (final fit) | 3.5 GiB |
 | Chronos3_small_cov | 2 | zero-shot foundation model (Chronos-3 small), mean of its deciles, with price, calendar and SNAP covariates | 1.0716 | 1.0781 | n/a | 12797 s (4 backtests) | 4.2 GiB |
 | LGBM_rec_round | 2 | recursive LightGBM; each day's forecast is rounded to a whole number before it is fed back as a lag | 0.6381 | 0.6092 | n/a | 546 s (4 backtests) | 10.5 GiB |
 | LGBM_rec_zero_lt_half | 2 | recursive LightGBM; fed-back forecasts below 0.5 are set to zero, the rest are fed back as they are | 0.6448 | 0.6388 | n/a | 467 s (4 backtests) | 12.7 GiB |
 | LGBM_rec_no_nonzero_feat | 2 | recursive LightGBM without the count of non-zero days in the last 28 as a feature | 0.7426 | 0.5289 | n/a | 454 s (4 backtests) | 12.6 GiB |
-| LGBM_rec_sample | 2 | recursive LightGBM; the value fed back as a lag is a Poisson draw with the forecast as its mean | 0.6325 | 0.5439 | n/a | 455 s (4 backtests) | 12.8 GiB |
+| LGBM_rec_sample | 2 | recursive LightGBM; the value fed back as a lag is a Poisson draw with the forecast as its mean | 0.6325 | 0.5439 | 0.7722 | 455 s (4 backtests), 119 s (final fit) | 12.8 GiB |
 | LGBM_blend_round | 2 | equal average of LGBM_rec_round and LGBM_nonrec | 0.6077 | 0.6104 | n/a | 2 s (4 backtests) | 5.3 GiB |
 | LGBM_blend_zero_lt_half | 2 | equal average of LGBM_rec_zero_lt_half and LGBM_nonrec | 0.6136 | 0.6251 | n/a | 2 s (4 backtests) | 5.3 GiB |
 | LGBM_blend_no_nonzero_feat | 2 | equal average of LGBM_rec_no_nonzero_feat and LGBM_nonrec | 0.6048 | 0.5186 | n/a | 2 s (4 backtests) | 5.3 GiB |
-| **LGBM_blend_sample** | 2 | equal average of LGBM_rec_sample and LGBM_nonrec | 0.5984 | 0.5756 | n/a | 2 s (4 backtests) | 5.3 GiB |
-| NHITS | 2 | NHITS global neural model with price, calendar and SNAP covariates | 2.3048 | 1.2568 | n/a | 851 s (4 backtests) | 7.6 GiB |
+| **LGBM_blend_sample** | 2 | equal average of LGBM_rec_sample and LGBM_nonrec | 0.5984 | 0.5756 | 0.6321 | 2 s (4 backtests), 0 s (final fit) | 5.3 GiB |
+| NHITS | 2 | NHITS global neural model with price, calendar and SNAP covariates | 2.3048 | 1.2568 | 2.5529 | 851 s (4 backtests), 100 s (final fit) | 7.6 GiB |
 | LGBM_nonrec_WLSs | 2 | LGBM_nonrec item-store forecasts and AutoETS aggregate forecasts, reconciled by WLS with structural weights | 0.7277 | 0.7433 | n/a | 38 s (4 backtests) | 5.3 GiB |
 | LGBM_nonrec_WLSv | 2 | LGBM_nonrec item-store forecasts and AutoETS aggregate forecasts, reconciled by WLS with residual-variance weights from earlier backtest windows (structural on BT1) | 0.6869 | 0.6831 | n/a | 36 s (4 backtests) | 6.2 GiB |
 | LGBM_nonrec_MinT | 2 | LGBM_nonrec item-store forecasts and AutoETS aggregate forecasts, reconciled by MinT-shrink with residuals from earlier backtest windows (structural on BT1) | 1.2480 | 0.6647 | n/a | 38 s (4 backtests) | 5.4 GiB |
 | LGBM_blend_WLSs | 2 | LGBM_blend item-store forecasts and AutoETS aggregate forecasts, reconciled by WLS with structural weights | 0.7181 | 0.7328 | n/a | 33 s (4 backtests) | 4.9 GiB |
 | LGBM_blend_WLSv | 2 | LGBM_blend item-store forecasts and AutoETS aggregate forecasts, reconciled by WLS with residual-variance weights from earlier backtest windows (structural on BT1) | 0.6640 | 0.6428 | n/a | 34 s (4 backtests) | 5.3 GiB |
-| LGBM_blend_MinT | 2 | LGBM_blend item-store forecasts and AutoETS aggregate forecasts, reconciled by MinT-shrink with residuals from earlier backtest windows (structural on BT1) | 0.8711 | 0.6257 | n/a | 37 s (4 backtests) | 4.4 GiB |
+| LGBM_blend_MinT | 2 | LGBM_blend item-store forecasts and AutoETS aggregate forecasts, reconciled by MinT-shrink with residuals from earlier backtest windows (structural on BT1) | 0.8711 | 0.6257 | 0.6201 | 37 s (4 backtests), 38 s (final fit) | 4.4 GiB |
 | M5 winner (YJ_STU) | n/a | published score, reproduced by gate G2; not our model | n/a | n/a | 0.520 | n/a | n/a |
 
 Peak RAM is the peak resident set size of the scoring process (it includes the data and
@@ -533,37 +549,37 @@ model call only, on a shared machine.
 <!-- BEGIN m5_per_level -->
 **Per-level WRMSSE, evaluation window d_1942-1969.**
 
-| Level | ES_bu | Chronos_bolt_small | LGBM_nonrec | LGBM_rec | LGBM_blend | M5 winner (published) |
-|---|---:|---:|---:|---:|---:|---:|
-| 1 total | 0.4332 | 1.0590 | 0.3298 | 0.8787 | 0.4983 | 0.1989 |
-| 2 state | 0.5162 | 1.0314 | 0.4046 | 0.8490 | 0.5298 | 0.3097 |
-| 3 store | 0.5805 | 1.0365 | 0.4807 | 0.8319 | 0.5544 | 0.3997 |
-| 4 category | 0.4879 | 1.0856 | 0.3748 | 0.8478 | 0.5095 | 0.2766 |
-| 5 department | 0.5764 | 1.1357 | 0.4740 | 0.8512 | 0.5584 | 0.3651 |
-| 6 state x cat | 0.5842 | 1.0513 | 0.4717 | 0.8392 | 0.5715 | 0.3896 |
-| 7 state x dept | 0.6665 | 1.0877 | 0.5614 | 0.8481 | 0.6251 | 0.4741 |
-| 8 store x cat | 0.6450 | 1.0247 | 0.5511 | 0.8209 | 0.6039 | 0.4799 |
-| 9 store x dept | 0.7309 | 1.0445 | 0.6429 | 0.8405 | 0.6741 | 0.5728 |
-| 10 item | 1.0153 | 1.0463 | 1.0433 | 1.0361 | 1.0163 | 0.9656 |
-| 11 item x state | 0.9727 | 0.9719 | 0.9823 | 0.9753 | 0.9633 | 0.9289 |
-| 12 item x store | 0.9175 | 0.9060 | 0.9195 | 0.9117 | 0.9046 | 0.8842 |
+| Level | ES_bu | Chronos_bolt_small | LGBM_nonrec | LGBM_rec | LGBM_blend | LGBM_blend_sample | LGBM_blend_MinT | M5 winner (published) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 total | 0.4332 | 1.0590 | 0.3298 | 0.8787 | 0.4983 | 0.4250 | 0.4016 | 0.1989 |
+| 2 state | 0.5162 | 1.0314 | 0.4046 | 0.8490 | 0.5298 | 0.4744 | 0.4564 | 0.3097 |
+| 3 store | 0.5805 | 1.0365 | 0.4807 | 0.8319 | 0.5544 | 0.5115 | 0.4932 | 0.3997 |
+| 4 category | 0.4879 | 1.0856 | 0.3748 | 0.8478 | 0.5095 | 0.4430 | 0.4210 | 0.2766 |
+| 5 department | 0.5764 | 1.1357 | 0.4740 | 0.8512 | 0.5584 | 0.5102 | 0.4753 | 0.3651 |
+| 6 state x cat | 0.5842 | 1.0513 | 0.4717 | 0.8392 | 0.5715 | 0.5240 | 0.5160 | 0.3896 |
+| 7 state x dept | 0.6665 | 1.0877 | 0.5614 | 0.8481 | 0.6251 | 0.5918 | 0.5752 | 0.4741 |
+| 8 store x cat | 0.6450 | 1.0247 | 0.5511 | 0.8209 | 0.6039 | 0.5701 | 0.5619 | 0.4799 |
+| 9 store x dept | 0.7309 | 1.0445 | 0.6429 | 0.8405 | 0.6741 | 0.6520 | 0.6389 | 0.5728 |
+| 10 item | 1.0153 | 1.0463 | 1.0433 | 1.0361 | 1.0163 | 1.0139 | 1.0087 | 0.9656 |
+| 11 item x state | 0.9727 | 0.9719 | 0.9823 | 0.9753 | 0.9633 | 0.9633 | 0.9714 | 0.9289 |
+| 12 item x store | 0.9175 | 0.9060 | 0.9195 | 0.9117 | 0.9046 | 0.9064 | 0.9213 | 0.8842 |
 
 **Per-level WRMSSE, BT4 d_1914-1941.**
 
-| Level | ES_bu | Chronos_bolt_small | LGBM_nonrec | LGBM_rec | LGBM_blend |
-|---|---:|---:|---:|---:|---:|
-| 1 total | 0.6987 | 1.4405 | 0.4885 | 0.2831 | 0.3043 |
-| 2 state | 0.7073 | 1.3548 | 0.5025 | 0.3452 | 0.3537 |
-| 3 store | 0.7418 | 1.3255 | 0.5737 | 0.4365 | 0.4619 |
-| 4 category | 0.7207 | 1.4211 | 0.5152 | 0.3281 | 0.3583 |
-| 5 department | 0.7950 | 1.4466 | 0.5499 | 0.4275 | 0.4254 |
-| 6 state x cat | 0.7326 | 1.3259 | 0.5463 | 0.4020 | 0.4192 |
-| 7 state x dept | 0.7897 | 1.3301 | 0.5804 | 0.4951 | 0.4894 |
-| 8 store x cat | 0.7589 | 1.2559 | 0.6252 | 0.4975 | 0.5281 |
-| 9 store x dept | 0.8105 | 1.2308 | 0.6764 | 0.5900 | 0.6032 |
-| 10 item | 0.8405 | 0.9358 | 0.8475 | 0.8124 | 0.8152 |
-| 11 item x state | 0.8465 | 0.8852 | 0.8471 | 0.8235 | 0.8248 |
-| 12 item x store | 0.8475 | 0.8539 | 0.8431 | 0.8267 | 0.8266 |
+| Level | ES_bu | Chronos_bolt_small | LGBM_nonrec | LGBM_rec | LGBM_blend | LGBM_blend_sample | LGBM_blend_MinT |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 total | 0.6987 | 1.4405 | 0.4885 | 0.2831 | 0.3043 | 0.3970 | 0.3746 |
+| 2 state | 0.7073 | 1.3548 | 0.5025 | 0.3452 | 0.3537 | 0.4242 | 0.5110 |
+| 3 store | 0.7418 | 1.3255 | 0.5737 | 0.4365 | 0.4619 | 0.5125 | 0.5669 |
+| 4 category | 0.7207 | 1.4211 | 0.5152 | 0.3281 | 0.3583 | 0.4305 | 0.4165 |
+| 5 department | 0.7950 | 1.4466 | 0.5499 | 0.4275 | 0.4254 | 0.4804 | 0.4700 |
+| 6 state x cat | 0.7326 | 1.3259 | 0.5463 | 0.4020 | 0.4192 | 0.4741 | 0.5515 |
+| 7 state x dept | 0.7897 | 1.3301 | 0.5804 | 0.4951 | 0.4894 | 0.5248 | 0.6113 |
+| 8 store x cat | 0.7589 | 1.2559 | 0.6252 | 0.4975 | 0.5281 | 0.5658 | 0.6261 |
+| 9 store x dept | 0.8105 | 1.2308 | 0.6764 | 0.5900 | 0.6032 | 0.6286 | 0.6913 |
+| 10 item | 0.8405 | 0.9358 | 0.8475 | 0.8124 | 0.8152 | 0.8152 | 0.8699 |
+| 11 item x state | 0.8465 | 0.8852 | 0.8471 | 0.8235 | 0.8248 | 0.8257 | 0.9033 |
+| 12 item x store | 0.8475 | 0.8539 | 0.8431 | 0.8267 | 0.8266 | 0.8286 | 0.9156 |
 <!-- END m5_per_level -->
 
 Post-hoc caveat: the M5 leaderboard and the winning methods are public. A score here is not
@@ -617,11 +633,11 @@ ran once. Results: [UPWORTHY.md](UPWORTHY.md).
 | G3 | Estimators match statsmodels HC2 (1e-8) and a bootstrap (2%) | FAIL | outside tolerance: cuped se (largest relative difference 3.9e-03); everything else passes |
 | G4 | A/A false-positive rate inside the 99% band at n ≥ 100k; p-values uniform | FAIL | 10,000 runs: 63/64 cells in band (range 0.0442–0.0554); 100,000 runs: 15/16 cells in band (range 0.0481–0.0505); KS uniformity never rejected |
 | G5 | Simulated Welch power equals the analytic formula within Monte Carlo error | FAIL | 5/10 cells agree; misses are rare-event, small-arm cells |
-| G6 | Every look at the M5 evaluation window is logged | pass | 7 logged runs over 7 models; no model scored twice; families scored more than once: LGBM 3 times (one run per configuration) |
+| G6 | Every look at the M5 evaluation window is logged | pass | 12 logged runs over 12 models; no model scored twice; families scored more than once: LGBM 6 times, Chronos 2 times (one run per configuration) |
 | G7 | Sequential boundaries match published values; valid methods keep FPR ≤ 5.56% | pass | 10 boundaries within 5e-4 of Jennison & Turnbull; FPR 0.0105–0.0485 |
 | G8 | Bridge estimators: coverage and FPR inside the Monte Carlo band | FAIL | Panel A: coverage 94.96–95.78%, FPR 4.21–5.04% over 30,000 runs, all inside the band; Panel B: coverage 93.90–97.22%, FPR 2.81–6.10% over 25,000–45,000 runs, outside the band: diff_in_means (complete), cuped_pre_mean_8w (complete), cuped_multi_4_8_26w (complete), cuped_seasonal_naive_forecast (complete), forecast_ets (complete), forecast_chronos_zero_shot (complete), forecast_ets_plus_pre_mean_lin (complete), forecast_ets_plus_pre_mean_lin (stratified) |
 | G9 | Qini and AUUC match scikit-uplift | pass | largest relative difference 0.0e+00 on 200,000 Criteo rows with a heavily tied score (tolerance 1e-6) |
-| G10 | Forecast interval coverage is measured, not assumed | pass | item-store level, split-conformal calibrated on BT1-4, measured on the evaluation window. LGBM_blend (chosen in round 1): nominal 50% → 49.8%, nominal 80% → 79.8%, nominal 95% → 95.0%. Not yet scored on the evaluation window: LGBM_blend_sample (round 2) |
+| G10 | Forecast interval coverage is measured, not assumed | pass | item-store level, split-conformal calibrated on BT1-4, measured on the evaluation window. LGBM_blend (chosen in round 1): nominal 50% → 49.8%, nominal 80% → 79.8%, nominal 95% → 95.0%; LGBM_blend_sample (chosen in round 2): nominal 50% → 49.8%, nominal 80% → 79.8%, nominal 95% → 95.0% |
 | G11 | Preregistration committed before the confirmatory data is read | pass | registered in commit 39cc6f6 (2026-12-15 04:53 UTC); confirmatory results recorded 05:00 UTC; the loader refuses the file until the commit is on origin/main |
 | G12 | Every backend returns the same p-values for the same assignments | pass | 6 backends vs NumPy on 11.9M users; largest relative difference 0.0e+00 |
 <!-- END gates -->
