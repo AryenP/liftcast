@@ -243,11 +243,11 @@ Model and dataset licences are listed in full in [NOTICE](NOTICE).
   shared inventory) need cluster or switchback designs, which are not implemented.
 - Results come from a handful of public datasets. Criteo's features are anonymised and its arms
   are not perfectly balanced on them; see METHOD.md section 3.
-- Three gates fail (G3, G4, G5). Each failure is measured, explained and left visible in
-  [docs/METHOD.md](docs/METHOD.md) rather than tuned away.
-- Not built: hierarchical reconciliation, neural forecasters, foundation models other than
-  Chronos-Bolt, a bandit-versus-A/B simulation, and the core-scaling and foundation-model
-  throughput benchmarks.
+- Four gates fail: G3, G4 and G5 on the A/A calibration, and G8 on the online-retail panel,
+  where most estimators over-cover and one under-covers. Each failure is measured, explained
+  and left visible in [docs/METHOD.md](docs/METHOD.md) rather than tuned away.
+- Not built: a bandit-versus-A/B simulation, the M5 uncertainty metric (WSPL), and any
+  foundation model beyond Chronos-Bolt and Chronos-3 (small).
   The LightGBM Tweedie power was fixed at 1.1, not searched.
 
 ## Contributing

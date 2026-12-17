@@ -154,9 +154,13 @@ Gate G8 bands (99% Monte Carlo band for each estimator's pooled runs): 45,000 ru
 The weak windows show why. In the two where the forecasts did worst, the largest single forecast
 belonged to a customer whose only history was one large first order in the week before the
 window. Both forecasters extrapolate one week into eight weeks of the same, and the customer
-bought nothing. The 8-week mean divides that order by eight. Among customers whose first purchase
-fell in the 8 weeks before the window, the mean explains 19% of the outcome variance and the
-forecasts 5 to 7%.
+bought nothing. Drop that one customer and the ETS forecast's correlation with the outcome goes
+from 0.53 to 0.69 in the window starting 22 November 2010 and from 0.30 to 0.68 in the one
+starting 17 January 2011, while the 8-week mean's barely moves (0.72 to 0.72, 0.72 to 0.75),
+because it divides that order by eight. In the other seven windows the top-forecast customer
+isn't a first-time buyer, and dropping them changes little or lowers the correlation
+(`results/tables/p5b_coldstart.md`). Among customers whose first purchase fell in the 8 weeks
+before the window, the mean explains 19% of the outcome variance and the forecasts 5 to 7%.
 
 The intervals behaved differently too. Pooled over 45,000 runs, the difference in means, CUPED
 and both forecast covariates covered 95.4 to 95.6% of the time, above the 99% band's 95.26%, and

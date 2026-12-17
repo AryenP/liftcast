@@ -386,6 +386,26 @@ before the window, CUPAC reaches 23%, the prior-8-week mean 19% and the two fore
 Units are split into thirds by their revenue in the 26 weeks before each window; "new customers" are units whose first observed purchase falls in the 8 weeks before the window (mean 318 per window; purchases before 2009-12-01 are not in the data, so early windows count some returning customers as new). ρ² is the variance reduction a single covariate can deliver inside that group (mean over the windows in which the covariate exists; — = constant in the group).
 <!-- END p5b_segments -->
 
+The forecasts' weak windows trace to first-time buyers. `scripts/p5_panel_b_coldstart.py`
+recomputes each covariate's correlation with the outcome after dropping the single unit with the
+largest forecast:
+
+<!-- BEGIN p5b_coldstart -->
+**Cold-start units.** A cold-start unit is a unit whose first observed purchase falls in the 8 weeks before the window and fewer than 4 weeks before its start (the ETS forecaster fits no model to a series this short: mean of the observed weeks times 8). ρ is the Pearson correlation of the covariate with the window outcome, over all units and after removing the single unit with the largest value of the named forecast; the last column says whether that unit for ETS is a cold-start unit and whether it bought nothing in the window.
+
+| Window | Units | Cold-start units | ρ ETS (all / without its top unit) | ρ Chronos (all / without its top unit) | ρ 8-week mean (all / without the top-ETS unit) | Top ETS unit: cold-start / bought nothing |
+|---|---:|---:|---:|---:|---:|---|
+| Jun 7–Aug 1, 2010 | 2,662 | 172 | 0.665 / 0.598 | 0.617 / 0.559 | 0.737 / 0.755 | no / no |
+| Aug 2–Sep 26, 2010 | 2,839 | 128 | 0.675 / 0.660 | 0.585 / 0.585 | 0.620 / 0.713 | no / no |
+| Sep 27–Nov 21, 2010 | 2,871 | 151 | 0.686 / 0.595 | 0.654 / 0.565 | 0.720 / 0.696 | no / no |
+| Nov 22, 2010–Jan 16, 2011 | 3,416 | 232 | 0.531 / 0.692 | 0.492 / 0.639 | 0.716 / 0.720 | yes / yes |
+| Jan 17–Mar 13, 2011 | 3,388 | 30 | 0.296 / 0.679 | 0.252 / 0.504 | 0.721 / 0.752 | yes / yes |
+| Mar 14–May 8, 2011 | 3,361 | 116 | 0.689 / 0.717 | 0.749 / 0.696 | 0.398 / 0.391 | no / no |
+| May 9–Jul 3, 2011 | 3,011 | 66 | 0.788 / 0.729 | 0.671 / 0.564 | 0.565 / 0.620 | no / no |
+| Jul 4–Aug 28, 2011 | 2,736 | 72 | 0.800 / 0.794 | 0.409 / 0.784 | 0.742 / 0.737 | no / no |
+| Aug 29–Oct 23, 2011 | 2,814 | 70 | 0.764 / 0.723 | 0.574 / 0.694 | 0.752 / 0.709 | no / no |
+<!-- END p5b_coldstart -->
+
 Gate G8 on this panel: under complete randomisation only CUPAC stays inside the 99% band at
 every δ. The difference in means, CUPED and both forecast covariates over-cover (95.4-95.6%,
 false-positive rate 4.4-4.6%), and the Lin estimator under-covers under both designs (93.9%
@@ -419,14 +439,31 @@ was compared on the backtests. Only then is a model retrained on d_1-d_1941 and
 scored on the evaluation window d_1942-1969, through `scripts/m5_final.py`, which appends a line
 to [`results/m5_final_log.csv`](../results/m5_final_log.csv) on every invocation (gate G6). The
 rule, the choice and the backtest scores were committed together (`d1539f3`) before any model
-was scored on the evaluation window. Each of the seven models in Table 3 was then scored there once.
-Three of them are LightGBM (two components and their blend), so that family was scored three
-times, one run per configuration; the reported number is the blend's, chosen beforehand.
+was scored on the evaluation window. In round 1, each of the seven models then in Table 3 was
+scored there once; three of them are LightGBM (two components and their blend), so that family
+was scored three times, one run per configuration, and the reported number is the blend's, chosen
+beforehand. Round 2 came after those scores were known. Every model registered since (the
+recursive-feedback variants and their blends, the six reconciled models, Chronos-3 with and
+without covariates, and NHITS) was backtested in one configuration; the candidate list, the
+rule's pick (`LGBM_blend_sample`) and the evaluation list were committed in
+[`results/m5_selection.json`](../results/m5_selection.json) (`7cacec5`); only then were the five
+models on that list scored once each: the pick, its recursive component, Chronos-3, NHITS and the
+MinT-reconciled blend. Round 1's 0.667 stays the headline and round 2's scores are reported next
+to it. Across both rounds the LightGBM family has six evaluation runs and the Chronos family two,
+each a different configuration, and the log shows every one.
 
-**Foundation-model training data.** Chronos-Bolt's model card says it had no exposure during
-training to the 27 datasets of the Chronos paper's zero-shot benchmark, and Table 3 of that
-paper (Ansari et al., 2024) lists M5 among them. We rely on the developers for this and cannot
-check it.
+**Training-data leakage.** Every model fitted here sees only the days before its window's
+cutoff; the backtest harness truncates the panel there. The two pretrained models were fitted by
+their developers on public corpora, so for them the question is whether M5 was in the corpus.
+
+| Model | Pretraining corpus | What the developers say about M5 | Checked here? |
+|---|---|---|---|
+| Chronos-Bolt (small) | the Chronos paper's corpus (Ansari et al., 2024) | the model card says the model had no exposure to the 27 datasets of that paper's zero-shot benchmark, and the paper's Table 3 lists M5 among them | No. We rely on the card. |
+| Chronos-3 (small) | real and synthetic data with a training cutoff of 2025-01-15; the sources listed include the `autogluon/chronos_datasets` collection, which holds M5 | the model card: "We removed from the training data every series used for evaluation in fev-bench and TIME, both their train and test portions", and "Series were matched by their values, not only by item IDs." fev-bench's task list (`autogluon/fev`, `benchmarks/fev_bench/tasks.yaml`) includes M5 at daily, weekly and monthly frequency | No. The card does not say whether the value matching was exact, and we rely on it. |
+| LightGBM, AutoETS, NHITS, baselines | none; fitted in this repository | n/a | Yes, by construction. |
+
+**Round 2 of model selection.** See the protocol paragraph above and
+[`results/m5_selection.json`](../results/m5_selection.json).
 
 **Reconciliation.** Hierarchical reconciliation was tested on BT1-BT4 with the `LGBM_nonrec`
 and `LGBM_blend` item-store forecasts as the bottom level and AutoETS forecasts of the 12,350
