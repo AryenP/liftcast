@@ -25,6 +25,39 @@
         "Chronos_bolt_small"
       ],
       "note": "Chosen and committed with the backtest scores before any model was scored on the evaluation window. The blend's evaluation score (0.667) is the round 1 headline whatever later rounds find."
+    },
+    {
+      "round": 2,
+      "committed_in": "pending",
+      "candidates": [
+        "LGBM_blend",
+        "Chronos3_small",
+        "Chronos3_small_cov",
+        "LGBM_rec_round",
+        "LGBM_rec_zero_lt_half",
+        "LGBM_rec_no_nonzero_feat",
+        "LGBM_rec_sample",
+        "LGBM_blend_round",
+        "LGBM_blend_zero_lt_half",
+        "LGBM_blend_no_nonzero_feat",
+        "LGBM_blend_sample",
+        "NHITS",
+        "LGBM_nonrec_WLSs",
+        "LGBM_nonrec_WLSv",
+        "LGBM_nonrec_MinT",
+        "LGBM_blend_WLSs",
+        "LGBM_blend_WLSv",
+        "LGBM_blend_MinT"
+      ],
+      "chosen": "LGBM_blend_sample",
+      "scored_on_eval": [
+        "LGBM_rec_sample",
+        "LGBM_blend_sample",
+        "Chronos3_small",
+        "NHITS",
+        "LGBM_blend_MinT"
+      ],
+      "note": "Round 2 candidates are the round 1 pick plus every model registered after round 1 that has BT1-BT4 rows. They were designed after the round 1 evaluation scores were known: the recursive-feedback variants came out of a diagnosis of LGBM_rec's gap, which was visible on the backtests and on the evaluation window alike. The rule picks LGBM_blend_sample (mean BT1-4 0.5984 against 0.6067 for LGBM_blend); that margin is inside the window-to-window spread, the Poisson feedback is one seed (0), and LGBM_blend_sample is worse than LGBM_blend on BT1 (0.658 vs 0.647) and BT4 (0.576 vs 0.534). The round 1 headline (LGBM_blend, 0.667) stands whatever round 2 scores. The evaluation list is fixed here and nothing else is scored there: the pick; its component LGBM_rec_sample, because a blend's evaluation forecast is the mean of its components' cached evaluation forecasts and the component's own score is logged as its own line; Chronos3_small as the zero-shot foundation-model row (the covariate variant lost to it on the backtests and is not scored); NHITS as the neural row, whatever its backtests say; and LGBM_blend_MinT as the MinT-shrink side of the bottom-up versus MinT comparison, chosen as the MinT variant of the round 1 pick. Each run appends one line to results/m5_final_log.csv. The LightGBM family is therefore scored six times across both rounds, one run per configuration; the Chronos family twice (Chronos-Bolt in round 1, Chronos-3 here)."
     }
   ]
 }

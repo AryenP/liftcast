@@ -428,6 +428,25 @@ training to the 27 datasets of the Chronos paper's zero-shot benchmark, and Tabl
 paper (Ansari et al., 2024) lists M5 among them. We rely on the developers for this and cannot
 check it.
 
+**Reconciliation.** Hierarchical reconciliation was tested on BT1-BT4 with the `LGBM_nonrec`
+and `LGBM_blend` item-store forecasts as the bottom level and AutoETS forecasts of the 12,350
+aggregate series as the upper level (the `ES_bu` settings: weekly season, no trend, 364 days of
+history), combined by WLS with structural weights, WLS with residual-variance weights, and
+MinT-shrink (Schafer-Strimmer shrinkage of the residual covariance;
+[`liftcast/fc/reconcile.py`](../liftcast/fc/reconcile.py), which matches hierarchicalforecast
+1.5.3 to 1e-6 on a synthetic hierarchy). Residuals for a window come only from backtest windows
+ending at or before its cutoff: none for BT1, which falls back to structural weights, then 28,
+56 and 84 days for BT2-BT4, and 112 for the evaluation window. Reconciliation raised the mean
+BT1-4 WRMSSE of every model (Table 3): `LGBM_nonrec` 0.641 to 0.728 (WLS-struct), 0.687
+(WLS-var) and 1.248 (MinT); `LGBM_blend` 0.607 to 0.718, 0.664 and 0.871. The cause is
+measured: the AutoETS aggregate forecasts are less accurate than the bottom-up LightGBM
+aggregates at levels 1-9 in all four windows (BT4, level 1: 0.72 against 0.49;
+`results/rows/p2_m5_reconcile_diag.csv`), so reconciliation moves accurate aggregates toward
+less accurate ones, and it helps only levels 10-12, by at most 0.036. MinT-shrink with 28-56
+residual days and 42,840 series is unstable: the shrinkage weight stays at 0.83-0.91, 20-31% of
+item-store forecasts turn negative before clipping, and `LGBM_nonrec_MinT` scores 2.09 on BT2.
+With a better aggregate-level base the conclusion could change; that was not tested.
+
 **Intervals (gate G10).** Split-conformal: residuals of the four backtest forecasts, grouped
 into bins of the point forecast because the spread of count demand grows with its level, give
 the interval offsets. Coverage is measured on the evaluation window at the item-store level and
@@ -437,19 +456,37 @@ reported whatever it is.
 **Table 3. M5 accuracy, WRMSSE (lower is better).** Backtests BT1-BT4 are d_1830-1941 in four
 28-day blocks (BT4 is the official validation window), and every choice was made on their
 mean. Eval is d_1942-1969, scored once per model through `scripts/m5_final.py`
-(`results/m5_final_log.csv`). **Bold** is the model chosen on the backtests.
+(`results/m5_final_log.csv`). **Bold** is the model chosen on the backtests in each selection round (`results/m5_selection.json`).
+Round 2 candidates were built after the round 1 evaluation scores were known; the rule and the candidate list were committed before any of them was scored on eval.
 
-| Model | What it is | Mean BT1-4 | BT4 | Eval | Wall time | Peak RAM |
-|---|---|---:|---:|---:|---|---:|
-| Naive | last day's sales, repeated | 1.5869 | 1.4639 | 1.7520 | 0 s (4 backtests), 0 s (final fit) | 4.5 GiB |
-| SeasonalNaive | same weekday last week | 0.9256 | 0.8697 | 0.8470 | 0 s (4 backtests), 0 s (final fit) | 4.4 GiB |
-| ES_bu | exponential smoothing (AutoETS) per item-store, summed up the hierarchy | 0.7865 | 0.7741 | 0.6772 | 377 s (4 backtests), 34 s (final fit) | 3.7 GiB |
-| Chronos_bolt_small_median | zero-shot foundation model, median forecast | 2.0465 | 2.0950 | n/a | 84 s (4 backtests) | 2.0 GiB |
-| Chronos_bolt_small | zero-shot foundation model, mean of its deciles | 1.2011 | 1.2338 | 1.0400 | 81 s (4 backtests), 23 s (final fit) | 3.7 GiB |
-| LGBM_nonrec | LightGBM, Tweedie loss, lags of 28-56 days, all 28 days at once | 0.6411 | 0.6330 | 0.6030 | 1235 s (4 backtests), 127 s (final fit) | 9.2 GiB |
-| LGBM_rec | LightGBM, Tweedie loss, lags of 1-28 days, one day at a time | 0.7272 | 0.5223 | 0.8775 | 895 s (4 backtests), 173 s (final fit) | 9.8 GiB |
-| **LGBM_blend** | average of the two LightGBM forecasts | 0.6067 | 0.5342 | 0.6674 | 3 s (4 backtests), 0 s (final fit) | 4.9 GiB |
-| M5 winner (YJ_STU) | published score, reproduced by gate G2; not our model | n/a | n/a | 0.520 | n/a | n/a |
+| Model | Round | What it is | Mean BT1-4 | BT4 | Eval | Wall time | Peak RAM |
+|---|---|---|---:|---:|---:|---|---:|
+| Naive | 1 | last day's sales, repeated | 1.5869 | 1.4639 | 1.7520 | 0 s (4 backtests), 0 s (final fit) | 4.5 GiB |
+| SeasonalNaive | 1 | same weekday last week | 0.9256 | 0.8697 | 0.8470 | 0 s (4 backtests), 0 s (final fit) | 4.4 GiB |
+| ES_bu | 1 | exponential smoothing (AutoETS) per item-store, summed up the hierarchy | 0.7865 | 0.7741 | 0.6772 | 377 s (4 backtests), 34 s (final fit) | 3.7 GiB |
+| Chronos_bolt_small_median | 1 | zero-shot foundation model, median forecast | 2.0465 | 2.0950 | n/a | 84 s (4 backtests) | 2.0 GiB |
+| Chronos_bolt_small | 1 | zero-shot foundation model, mean of its deciles | 1.2011 | 1.2338 | 1.0400 | 81 s (4 backtests), 23 s (final fit) | 3.7 GiB |
+| LGBM_nonrec | 1 | LightGBM, Tweedie loss, lags of 28-56 days, all 28 days at once | 0.6411 | 0.6330 | 0.6030 | 1235 s (4 backtests), 127 s (final fit) | 9.2 GiB |
+| LGBM_rec | 1 | LightGBM, Tweedie loss, lags of 1-28 days, one day at a time | 0.7272 | 0.5223 | 0.8775 | 895 s (4 backtests), 173 s (final fit) | 9.8 GiB |
+| **LGBM_blend** | 1, 2 | average of the two LightGBM forecasts | 0.6067 | 0.5342 | 0.6674 | 3 s (4 backtests), 0 s (final fit) | 4.9 GiB |
+| Chronos3_small | 2 | zero-shot foundation model (Chronos-3 small), mean of its deciles | 1.0663 | 1.0938 | n/a | 1471 s (4 backtests) | 2.8 GiB |
+| Chronos3_small_cov | 2 | zero-shot foundation model (Chronos-3 small), mean of its deciles, with price, calendar and SNAP covariates | 1.0716 | 1.0781 | n/a | 12797 s (4 backtests) | 4.2 GiB |
+| LGBM_rec_round | 2 | recursive LightGBM; each day's forecast is rounded to a whole number before it is fed back as a lag | 0.6381 | 0.6092 | n/a | 546 s (4 backtests) | 10.5 GiB |
+| LGBM_rec_zero_lt_half | 2 | recursive LightGBM; fed-back forecasts below 0.5 are set to zero, the rest are fed back as they are | 0.6448 | 0.6388 | n/a | 467 s (4 backtests) | 12.7 GiB |
+| LGBM_rec_no_nonzero_feat | 2 | recursive LightGBM without the count of non-zero days in the last 28 as a feature | 0.7426 | 0.5289 | n/a | 454 s (4 backtests) | 12.6 GiB |
+| LGBM_rec_sample | 2 | recursive LightGBM; the value fed back as a lag is a Poisson draw with the forecast as its mean | 0.6325 | 0.5439 | n/a | 455 s (4 backtests) | 12.8 GiB |
+| LGBM_blend_round | 2 | equal average of LGBM_rec_round and LGBM_nonrec | 0.6077 | 0.6104 | n/a | 2 s (4 backtests) | 5.3 GiB |
+| LGBM_blend_zero_lt_half | 2 | equal average of LGBM_rec_zero_lt_half and LGBM_nonrec | 0.6136 | 0.6251 | n/a | 2 s (4 backtests) | 5.3 GiB |
+| LGBM_blend_no_nonzero_feat | 2 | equal average of LGBM_rec_no_nonzero_feat and LGBM_nonrec | 0.6048 | 0.5186 | n/a | 2 s (4 backtests) | 5.3 GiB |
+| **LGBM_blend_sample** | 2 | equal average of LGBM_rec_sample and LGBM_nonrec | 0.5984 | 0.5756 | n/a | 2 s (4 backtests) | 5.3 GiB |
+| NHITS | 2 | NHITS global neural model with price, calendar and SNAP covariates | 2.3048 | 1.2568 | n/a | 851 s (4 backtests) | 7.6 GiB |
+| LGBM_nonrec_WLSs | 2 | LGBM_nonrec item-store forecasts and AutoETS aggregate forecasts, reconciled by WLS with structural weights | 0.7277 | 0.7433 | n/a | 38 s (4 backtests) | 5.3 GiB |
+| LGBM_nonrec_WLSv | 2 | LGBM_nonrec item-store forecasts and AutoETS aggregate forecasts, reconciled by WLS with residual-variance weights from earlier backtest windows (structural on BT1) | 0.6869 | 0.6831 | n/a | 36 s (4 backtests) | 6.2 GiB |
+| LGBM_nonrec_MinT | 2 | LGBM_nonrec item-store forecasts and AutoETS aggregate forecasts, reconciled by MinT-shrink with residuals from earlier backtest windows (structural on BT1) | 1.2480 | 0.6647 | n/a | 38 s (4 backtests) | 5.4 GiB |
+| LGBM_blend_WLSs | 2 | LGBM_blend item-store forecasts and AutoETS aggregate forecasts, reconciled by WLS with structural weights | 0.7181 | 0.7328 | n/a | 33 s (4 backtests) | 4.9 GiB |
+| LGBM_blend_WLSv | 2 | LGBM_blend item-store forecasts and AutoETS aggregate forecasts, reconciled by WLS with residual-variance weights from earlier backtest windows (structural on BT1) | 0.6640 | 0.6428 | n/a | 34 s (4 backtests) | 5.3 GiB |
+| LGBM_blend_MinT | 2 | LGBM_blend item-store forecasts and AutoETS aggregate forecasts, reconciled by MinT-shrink with residuals from earlier backtest windows (structural on BT1) | 0.8711 | 0.6257 | n/a | 37 s (4 backtests) | 4.4 GiB |
+| M5 winner (YJ_STU) | n/a | published score, reproduced by gate G2; not our model | n/a | n/a | 0.520 | n/a | n/a |
 
 Peak RAM is the peak resident set size of the scoring process (it includes the data and
 the WRMSSE scorer; statsforecast worker processes are not counted). Wall time is the
@@ -505,8 +542,9 @@ is logged too. The propensity is the design value 0.85. Qini and AUUC follow sci
 definitions, and G9 checks equality on 200,000 test rows with a heavily tied score, so tie
 handling is exercised. Intervals resample the 300 test buckets.
 
-The causal forest's settings were fixed before it ran and it was fitted on train buckets 0-71
-(1,005,821 users), the largest prefix of buckets that fits in memory. Policy curves and decile
+The causal forest's settings and its training size were fixed before it ran: the smallest
+prefix of train buckets holding at least one million users, which is buckets 0-71 (1,005,821
+users). Policy curves and decile
 calibration are computed from the cached test scores, and each computation is also a line in the
 test log: the first cut deciles in file order, which puts one treatment arm on each side of a
 decile edge when scores tie, and the second ranks ties in a fixed pseudo-random order. Both lines
@@ -544,9 +582,9 @@ ran once. Results: [UPWORTHY.md](UPWORTHY.md).
 | G5 | Simulated Welch power equals the analytic formula within Monte Carlo error | FAIL | 5/10 cells agree; misses are rare-event, small-arm cells |
 | G6 | Every look at the M5 evaluation window is logged | pass | 7 logged runs over 7 models; no model scored twice; families scored more than once: LGBM 3 times (one run per configuration) |
 | G7 | Sequential boundaries match published values; valid methods keep FPR ≤ 5.56% | pass | 10 boundaries within 5e-4 of Jennison & Turnbull; FPR 0.0105–0.0485 |
-| G8 | Bridge estimators: coverage and FPR inside the Monte Carlo band | pass | coverage 94.96–95.78%, FPR 4.21–5.04% over 30,000 runs |
+| G8 | Bridge estimators: coverage and FPR inside the Monte Carlo band | FAIL | Panel A: coverage 94.96–95.78%, FPR 4.21–5.04% over 30,000 runs, all inside the band; Panel B: coverage 93.90–97.22%, FPR 2.81–6.10% over 25,000–45,000 runs, outside the band: diff_in_means (complete), cuped_pre_mean_8w (complete), cuped_multi_4_8_26w (complete), cuped_seasonal_naive_forecast (complete), forecast_ets (complete), forecast_chronos_zero_shot (complete), forecast_ets_plus_pre_mean_lin (complete), forecast_ets_plus_pre_mean_lin (stratified) |
 | G9 | Qini and AUUC match scikit-uplift | pass | largest relative difference 0.0e+00 on 200,000 Criteo rows with a heavily tied score (tolerance 1e-6) |
-| G10 | Forecast interval coverage is measured, not assumed | pass | item-store level, split-conformal calibrated on BT1-4, measured on the evaluation window. LGBM_blend (chosen in round 1): nominal 50% → 49.8%, nominal 80% → 79.8%, nominal 95% → 95.0% |
+| G10 | Forecast interval coverage is measured, not assumed | pass | item-store level, split-conformal calibrated on BT1-4, measured on the evaluation window. LGBM_blend (chosen in round 1): nominal 50% → 49.8%, nominal 80% → 79.8%, nominal 95% → 95.0%. Not yet scored on the evaluation window: LGBM_blend_sample (round 2) |
 | G11 | Preregistration committed before the confirmatory data is read | pass | registered in commit 39cc6f6 (2026-12-15 04:53 UTC); confirmatory results recorded 05:00 UTC; the loader refuses the file until the commit is on origin/main |
 | G12 | Every backend returns the same p-values for the same assignments | pass | 6 backends vs NumPy on 11.9M users; largest relative difference 0.0e+00 |
 <!-- END gates -->

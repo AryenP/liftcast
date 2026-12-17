@@ -26,3 +26,17 @@ All notable changes to this project are documented here. The format follows
 - M5 forecast diagnostics: volume bias per backtest and the recursive-feedback gap.
 - Multi-backend A/A benchmark (pandas, NumPy, Polars, DuckDB, Numba, GEMM, MLX, bucketed).
 - Validation gates recorded in `docs/METHOD.md`; CI on Linux and macOS.
+- Forecast models as registry plugins (`liftcast/fc/models/`), each with a description and a
+  configuration hash, and the model-selection record `results/m5_selection.json` that Table 3
+  and gate G10 read.
+- Recursive-feedback test on the M5 backtests: four one-change variants of the recursive
+  LightGBM, their blends with the non-recursive model, and a split of the excess by selling
+  frequency.
+- Hierarchical reconciliation (WLS-struct, WLS-var, MinT-shrink) with AutoETS forecasts of the
+  aggregate series, matched against hierarchicalforecast on a synthetic hierarchy.
+- NHITS global neural forecaster and zero-shot Chronos-3 (small), with and without covariates.
+- Causal forest (EconML), policy-value curves and decile calibration for the uplift learners.
+- Bridge Panel B: Online Retail II customers, 8-week revenue windows, complete and
+  spend-stratified randomisation.
+- Core-scaling benchmark for LightGBM and AutoETS; M5 fan charts, coverage against nominal
+  and Upworthy prior plots.

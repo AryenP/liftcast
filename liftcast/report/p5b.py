@@ -4,7 +4,11 @@ Mirrors :mod:`liftcast.report.p5` (Panel A) with Panel B's estimator names. Two 
 estimators run in different numbers of windows (the same-weeks-last-year covariate needs 52
 weeks of history and the CUPAC model two earlier windows), so every pooled figure, band and
 "fewer units" comparison is computed over the windows the estimator actually ran in; and the
-G8 check uses the coverage at every injected effect, not only at 1%.
+G8 check uses the coverage at every injected effect, not only at 1%. The G8 verdicts go to
+``p5b_g8.json`` in the same record format as Panel A's ``p5_g8.json``.
+
+Rows whose metric starts with ``coldstart|`` (written by ``scripts/p5_panel_b_coldstart.py``) are
+rendered on their own as ``p5b_coldstart.md`` and kept out of every other table.
 """
 
 from __future__ import annotations
@@ -40,6 +44,7 @@ SEGMENT_COLUMNS = (
     ("new", "ρ², new customers"),
 )
 DELTAS = (0.0, 0.005, 0.01, 0.02, 0.05)
+COLDSTART_PREFIX = "coldstart|"  # metrics of scripts/p5_panel_b_coldstart.py
 
 
 def _window_dates(window: str) -> str:
@@ -114,9 +119,54 @@ def _window_summary(per_window: pd.DataFrame) -> list[str]:
     return lines + [""]
 
 
+def _coldstart_table(cold: pd.DataFrame) -> list[str]:
+    """One row per window from the ``coldstart|`` rows: counts, ρ with and without a forecast's top unit, flags."""
+
+    def pick(window: str, est: str, metric: str) -> float:
+        rows = cold[(cold.window == window) & (cold.estimator_or_model == est) & (cold.metric == COLDSTART_PREFIX + metric)]
+        return float(rows.value.iloc[0]) if not rows.empty else float("nan")
+
+    def pair(window: str, est: str, drop: str) -> str:
+        return f"{pick(window, est, 'rho|drop=none'):.3f} / {pick(window, est, f'rho|drop=top_{drop}'):.3f}"
+
+    def flag(value: float) -> str:
+        return "—" if np.isnan(value) else ("yes" if value == 1 else "no")
+
+    lines = [
+        "**Cold-start units.** A cold-start unit is a unit whose first observed purchase falls in the 8 weeks "
+        "before the window and fewer than 4 weeks before its start (the ETS forecaster fits no model to a series "
+        "this short: mean of the observed weeks times 8). ρ is the Pearson correlation of the covariate with the "
+        "window outcome, over all units and after removing the single unit with the largest value of the named "
+        "forecast; the last column says whether that unit for ETS is a cold-start unit and whether it bought "
+        "nothing in the window.",
+        "",
+        "| Window | Units | Cold-start units | ρ ETS (all / without its top unit) | "
+        "ρ Chronos (all / without its top unit) | ρ 8-week mean (all / without the top-ETS unit) | "
+        "Top ETS unit: cold-start / bought nothing |",
+        "|---|---:|---:|---:|---:|---:|---|",
+    ]
+    for window in sorted(cold.window.unique()):
+        cells = [
+            _window_dates(window),
+            f"{pick(window, 'units', 'n_units'):,.0f}",
+            f"{pick(window, 'units', 'n_coldstart'):,.0f}",
+            pair(window, "forecast_ets", "forecast_ets"),
+            pair(window, "forecast_chronos", "forecast_chronos"),
+            pair(window, "pre_mean_8w", "forecast_ets"),
+            f"{flag(pick(window, 'forecast_ets', 'top_unit_is_coldstart'))} / "
+            f"{flag(pick(window, 'forecast_ets', 'top_unit_zero_outcome'))}",
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
+    return lines
+
+
 def build(results: pd.DataFrame) -> None:
-    """Write Table 5b (per design), its complete-randomisation headline and the segment table."""
+    """Write Table 5b (per design), its headline, the segment and cold-start tables and the G8 verdicts."""
     p5 = results[(results.phase == "P5") & (results.subset == SUBSET)]
+    is_cold = p5.metric.str.startswith(COLDSTART_PREFIX, na=False)
+    if is_cold.any():
+        (RESULTS / "tables" / "p5b_coldstart.md").write_text("\n".join(_coldstart_table(p5[is_cold])) + "\n")
+    p5 = p5[~is_cold]
     if p5.empty:
         return
     per_window = p5[p5.window != "pooled"]
@@ -124,6 +174,7 @@ def build(results: pd.DataFrame) -> None:
     windows = per_window.window.nunique()
     runs = int(per_window.sims.max())
     out = _window_summary(per_window)
+    g8_rows: list[dict[str, object]] = []
     for design in ("complete", "stratified"):
         out += [f"**{design.capitalize()} randomisation** ({windows} windows × {runs:,} re-randomisations; "
                 "variance reduction, bias and units are means across the windows an estimator ran in, coverage and "
@@ -151,6 +202,8 @@ def build(results: pd.DataFrame) -> None:
             ok, failures = _gate(pool, design)
             if not ok:
                 failed.append(f"{label}: " + ", ".join(failures))
+            g8_rows.append({"design": design, "estimator": est, "coverage": float(cov.value), "fpr": float(fpr.value),
+                            "runs": int(cov.sims), "pass": bool(ok)})  # fmt: skip
             is_base = est == "diff_in_means"
             same = dim_units.reindex(units.index)
             cells = [
@@ -190,6 +243,7 @@ def build(results: pd.DataFrame) -> None:
     first = next(i for i, line in enumerate(out) if line.startswith("**Complete"))
     cut = next(i for i, line in enumerate(out) if line.startswith("**Stratified"))
     (RESULTS / "tables" / "p5b_headline.md").write_text("\n".join(out[first:cut]).rstrip() + "\n")
+    pd.DataFrame(g8_rows).to_json(RESULTS / "tables" / "p5b_g8.json", orient="records", indent=2)
 
     seg = per_window[per_window.metric.str.startswith("rho2|segment=")]
     if not seg.empty:
