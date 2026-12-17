@@ -70,19 +70,49 @@ because the sums are integers below 2^24 and float32 holds those exactly.
 ## Foundation-model throughput
 
 How fast the pretrained Chronos checkpoints forecast the series of a store, on the Apple GPU (MPS)
-and on the CPU; `scripts/p7_fm_throughput.py` measures it on an otherwise idle machine.
+and on the CPU; `scripts/p7_fm_throughput.py` measures it with none of this project's other jobs
+running. Chronos-3 (small) has 3.3 times the parameters of Chronos-Bolt (small) and runs 13 times
+slower on the GPU (112 against 1,479 series a second) and 13 times slower on the CPU. The GPU
+buys 1.7-1.8x over 8 CPU threads for both. At 112 series a second the 30,490 M5 item-stores take
+about four and a half minutes per forecast origin on this machine; Chronos-Bolt takes 21 seconds.
+The load averages recorded before and after show the machine was not fully idle (another
+application was running), so these are upper bounds on the time, not lower.
 
 <!-- BEGIN p7_fm_throughput -->
-_not yet measured_
+**Zero-shot throughput of the Chronos checkpoints on store CA_1 of M5** (3,049 series; batch size 128, 512 days of context, 28 days ahead). Each figure is the median of 2 repeats, each in a fresh process with a warm-up on 64 series discarded; brackets give the min-max. The timed span includes loading the checkpoint from the local cache, which is also shown on its own.
+
+| Model | Device | Parameters | Checkpoint load (s) | Series per second | Peak RSS |
+|---|---|---:|---:|---:|---:|
+| Chronos_bolt_small (Chronos-Bolt small) | MPS (Apple GPU) | 47.7M | 0.68 | 1,479 [1,474-1,483] | 1.8 GiB |
+| Chronos_bolt_small (Chronos-Bolt small) | CPU (8 threads) | 47.7M | 0.51 | 831 [826-836] | 2.1 GiB |
+| Chronos3_small (Chronos-3 small) | MPS (Apple GPU) | 156M | 0.45 | 112 [112-112] | 1.9 GiB |
+| Chronos3_small (Chronos-3 small) | CPU (8 threads) | 156M | 0.30 | 65.4 [65.2-65.5] | 3.3 GiB |
+
+Machine state from `uptime` and `pmset -g therm`, before: 19:20 up 26 days, 19:42, 1 user, load averages: 1.47 2.19 3.39; Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded; after: 19:23 up 26 days, 19:45, 1 user, load averages: 2.82 2.44 3.23; Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded.
 <!-- END p7_fm_throughput -->
 
 ## Scaling with cores
 
 Wall time of a LightGBM fit and of AutoETS against the thread count, each run in a fresh process;
-`scripts/p9_scaling.py` measures it on an otherwise idle machine.
+`scripts/p9_scaling.py` measures it with none of this project's other jobs running. Neither
+scales to the core count. LightGBM on 1.1 million rows reaches 3.2x at 8 threads (40% efficiency)
+and gets slower at 12, when the threads spill onto the efficiency cores. AutoETS, which fits
+3,049 independent series in worker processes, reaches 4.9x at 8 and nothing more at 12. The
+repeats agree to within 0.2 s, so the shape is the machine's, not noise; the same caveat about
+another application running applies.
 
 <!-- BEGIN p9_scaling -->
-_not yet measured_
+**Fit time against threads, store CA_1 of M5** (LightGBM fit: 1,111,000 training rows, median of 3 repeats; AutoETS: 3,049 series, median of 2 repeats). Each run is a fresh process; brackets give the min-max over the repeats. For AutoETS the thread count is the number of statsforecast worker processes (``n_jobs``); 1 runs in-process, and with 2 or more the timed call includes starting the worker processes, so its efficiency column is not a pure core-scaling figure.
+
+| Threads | LightGBM fit, s | Speedup | Efficiency | AutoETS, s | Speedup | Efficiency |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 62.8 [62.6-62.8] | 1.00x | 100% | 23.3 [23.3-23.3] | 1.00x | 100% |
+| 2 | 36.1 [36.1-36.1] | 1.74x | 87% | 13.3 [13.3-13.3] | 1.75x | 87% |
+| 4 | 22.6 [22.5-22.6] | 2.78x | 69% | 7.65 [7.64-7.66] | 3.04x | 76% |
+| 8 | 19.4 [19.4-19.4] | 3.23x | 40% | 4.73 [4.73-4.73] | 4.92x | 61% |
+| 12 | 22.0 [21.9-22.0] | 2.86x | 24% | 4.66 [4.65-4.68] | 4.99x | 42% |
+
+The chip has 8 performance and 4 efficiency cores (Apple M2 Pro); macOS places the threads itself, so a run with 8 threads is not confined to the performance cores.
 <!-- END p9_scaling -->
 
 ![Core scaling](../results/plots/p9_scaling.png)
