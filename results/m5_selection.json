@@ -28,7 +28,7 @@
     },
     {
       "round": 2,
-      "committed_in": "pending",
+      "committed_in": "7cacec5",
       "candidates": [
         "LGBM_blend",
         "Chronos3_small",
