@@ -123,7 +123,11 @@ def _coldstart_table(cold: pd.DataFrame) -> list[str]:
     """One row per window from the ``coldstart|`` rows: counts, ρ with and without a forecast's top unit, flags."""
 
     def pick(window: str, est: str, metric: str) -> float:
-        rows = cold[(cold.window == window) & (cold.estimator_or_model == est) & (cold.metric == COLDSTART_PREFIX + metric)]
+        rows = cold[
+            (cold.window == window)
+            & (cold.estimator_or_model == est)
+            & (cold.metric == COLDSTART_PREFIX + metric)
+        ]
         return float(rows.value.iloc[0]) if not rows.empty else float("nan")
 
     def pair(window: str, est: str, drop: str) -> str:
