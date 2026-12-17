@@ -176,8 +176,9 @@ and these per-series hit counts are illustrations, not calibration evidence.
   less accurate than the bottom-up sums ([METHOD.md](METHOD.md) section 7). On the evaluation
   window, scored once in round 2 with 112 days of residuals behind the MinT weights, the
   reconciled blend scored 0.620 against the blend's 0.667, better at levels 1-10 and worse at
-  11-12. One window cannot say whether that is the longer residual history or chance, so the
-  model stays bottom-up, which was the backtest choice.
+  11-12. One window cannot say whether that is the longer residual history, a weaker bottom-up
+  base in that window (the blend's total-level score was 0.498 against 0.433 for AutoETS) or
+  chance, so the model stays bottom-up, which was the backtest choice.
 
 ## Caveat on the score
 

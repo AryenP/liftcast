@@ -103,8 +103,8 @@ forecast, which loses to seasonal naive in Table 3, makes the best single covari
 absorbs its bias, and it cuts the units needed for 80% power by 27% against the prior 28-day
 mean. Most of that gain comes from the two windows around Christmas, where last month's sales
 are a poor guide. On a second panel of 5,878 online-retail customers, where the median customer
-buys nothing in the window, the forecasts lose to a regression on three pre-period means (45%
-and 33% of the variance removed against 64%), and the write-up says why.
+buys nothing in the window, the forecasts lose to a regression on three pre-period means (40%
+and 28% of the variance removed against 59%, stratified design), and the write-up says why.
 
 <!-- BEGIN p5_headline -->
 **Complete randomisation** (6 windows × 5,000 re-randomisations; variance reduction, bias and units are means across windows, coverage and FPR are pooled)

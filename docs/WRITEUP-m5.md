@@ -152,8 +152,8 @@ zero-shot test sets), so this is a fair zero-shot test, and it still loses to la
 Chronos-3 (small), run the same way in the second round, scored 0.904. It beats Chronos-Bolt at
 all 12 levels and still loses to last week's sales overall, because its totals run about 9%
 below the non-recursive LightGBM's from day 2 on. At the item levels it's another model. At
-item-store it scored 0.888, against 0.920 for my best LightGBM and 0.884 for the competition
-winner. A zero-shot model within 0.004 of the winner at the level where stock gets ordered, and
+item-store it scored 0.888, against 0.905 for my best LightGBM (the blend) and 0.884 for the
+competition winner. A zero-shot model within 0.004 of the winner at the level where stock gets ordered, and
 at 0.85 against 0.20 at the total. Giving it price, calendar and SNAP covariates made it slightly
 worse on the backtests (1.072 against 1.066) and nine times slower, so that version wasn't
 scored. Its card says every series used in fev-bench was removed from its training data by
@@ -169,35 +169,34 @@ where an interval decides how much to stock.
 ## The second round
 
 Once the variants existed I wanted to know what they'd do on the evaluation window, and the only
-honest way to find out was to write the rule down first. So round 2 went into
-`results/m5_selection.json` before anything was scored: the same rule, the round 1 blend plus
-every model registered since as candidates (18 in all), the rule's pick, and a fixed list of
-five models to score once each. The record says in plain words that these candidates were
-designed after I'd seen round 1's evaluation scores. The rule picked the Poisson-feedback blend
-at 0.598 on the backtests against 0.607 for the original. That margin is inside the
-window-to-window spread, it comes from one seed, and the pick loses to the original on BT1 and
-BT4.
+honest way to find out was to write the rule down first. Round 2 went into
+`results/m5_selection.json` before anything was scored: the same rule, 18 candidates (the round 1
+blend plus every model registered since), the pick, and a fixed list of five models to score once
+each, with a plain note that the candidates were designed after I'd seen round 1's evaluation
+scores. The rule picked the Poisson-feedback blend at 0.598 against 0.607, a margin inside the
+window-to-window spread, from one seed, and it loses to the original on BT1 and BT4.
 
-On the evaluation window it scored 0.632. Its recursive half went from 0.878 to 0.772, and the
-days-2-28 excess over the non-recursive model from 11.8% to 9.0%, so the Poisson feedback
-carried over, about as far as it had on the backtests. It still lost to the non-recursive half
-alone. The MinT-reconciled blend scored 0.620. On the backtests, with 28 to 84 days of residuals
-behind its weights, reconciliation had made every aggregate level worse; on the evaluation
-window it had 112 days and beat the plain blend at levels 1 to 10 and lost at 11 and 12. I can't
-tell from one window whether that's the residual history or luck, and I haven't tested it. NHITS,
-a global neural model fixed in advance apart from one loss change recorded in its config after
-the Tweedie fit collapsed to zero on one store, scored 2.553, worse than repeating yesterday's
-sales.
+On the evaluation window it scored 0.632. Its recursive half went from 0.878 to 0.772 and the
+days-2-28 excess from 11.8% to 9.0%, so the Poisson feedback carried over, though less than on the
+backtests, where the same change took the excess from 11.5% to 6.9%. It still lost to the
+non-recursive half alone. The MinT-reconciled blend scored 0.620: on the backtests, with 28 to 84
+days of residuals behind its weights, reconciliation had made levels 1 to 9 worse; here it had 112
+days and beat the plain blend at levels 1 to 10. I can see three explanations and haven't tested
+any: more residual history (though the shrinkage weight was 0.84, about what it was on the
+backtests), a weaker bottom-up base in this window (the blend's total-level score was 0.498
+against 0.433 for exponential smoothing, so the aggregates it was pulled toward were the better
+ones this time), or luck. NHITS, fixed in advance apart from one loss change recorded in its
+config after the Tweedie fit collapsed to zero on one store, scored 2.553, worse than repeating
+yesterday's sales.
 
-Three models now beat 0.667 on the evaluation window. None of them becomes my number. What the
-record buys is that you can see exactly what I looked at and when, not that the second look was
-free.
+Three models now beat 0.667 on the evaluation window. None of them becomes my number; the record
+shows what I looked at and when.
 
 ## The caveat
 
 What I didn't build: the M5 uncertainty metric (WSPL), a search over the Tweedie power, more
-than one seed for the Poisson feedback, and a test of whether MinT's evaluation result survives
-more residual history.
+than one seed for the Poisson feedback, and a test of why MinT's evaluation result differs from
+its backtests.
 
 The M5 results and the winning code have been public since 2020, and I built this knowing them.
 A score here says how this implementation does on a known window. It says nothing about where it

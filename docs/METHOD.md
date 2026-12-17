@@ -389,7 +389,8 @@ Units are split into thirds by their revenue in the 26 weeks before each window;
 The ETS forecast's two weakest windows trace to one first-time buyer each; the table's flag
 covers the ETS top unit only, and the Chronos forecast's weak window starting 4 July 2011 has
 the same shape with a unit whose single order fell four weeks before the window, just outside
-the cold-start rule. `scripts/p5_panel_b_coldstart.py` recomputes each covariate's correlation
+the cold-start rule (that unit's history was checked by hand on the panel and is not among the
+recorded rows). `scripts/p5_panel_b_coldstart.py` recomputes each covariate's correlation
 with the outcome after dropping the single unit with the largest forecast:
 
 <!-- BEGIN p5b_coldstart -->
@@ -498,7 +499,13 @@ aggregates at levels 1-9 in all four windows (BT4, level 1: 0.72 against 0.49;
 less accurate ones, and it helps only levels 10-12, by at most 0.036. MinT-shrink with 28-56
 residual days and 42,840 series is unstable: the shrinkage weight stays at 0.83-0.91, 20-31% of
 item-store forecasts turn negative before clipping, and `LGBM_nonrec_MinT` scores 2.09 on BT2.
-With a better aggregate-level base the conclusion could change; that was not tested.
+With a better aggregate-level base the conclusion could change; that was not tested. On the
+evaluation window, scored once in round 2 with 112 residual days (shrinkage weight 0.845, 1.7% of
+item-store forecasts clipped), `LGBM_blend_MinT` scored 0.620 against the blend's 0.667, better
+at levels 1-10 and worse at 11-12. Whether that is the longer residual history, a weaker
+bottom-up base in that window (the blend scored 0.498 at the total level against `ES_bu`'s
+0.433) or chance is untested, and no further evaluation run is made to find out without a
+recorded round.
 
 **Intervals (gate G10).** Split-conformal: residuals of the four backtest forecasts, grouped
 into bins of the point forecast because the spread of count demand grows with its level, give

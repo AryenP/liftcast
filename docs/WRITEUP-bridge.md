@@ -122,33 +122,31 @@ October 2011 of about 3,000 customers each. This panel is nothing like M5. The m
 buys nothing in the window, the top 1% of customers carry a third of the revenue, and skewness
 runs from 13 to 31.
 
-Here the forecasts lose. A per-customer AutoETS forecast removes 45.1% of the variance and
-zero-shot Chronos 33.1%, against 45.5% for the plain prior-8-week mean and 63.5% for a
-regression on the 4, 8 and 26-week means. CUPAC gets 50.4%. The best covariate on this panel is
-the cheapest one.
+Here the forecasts lose. The numbers below are from the stratified design, because under
+complete randomisation every estimator but CUPAC over-covers and fails gate G8, and a failing
+estimator stays out of the headline (the complete-design table is in METHOD.md, and it tells the
+same story). A per-customer AutoETS forecast removes 39.9% of the variance and zero-shot Chronos
+28.0%, against 40.2% for the plain prior-8-week mean and 59.1% for a regression on the 4, 8 and
+26-week means. CUPAC gets 45.3%. The best covariate on this panel is the cheapest one.
 
 <!-- BEGIN p5b_headline -->
-**Complete randomisation** (9 windows × 5,000 re-randomisations; variance reduction, bias and units are means across the windows an estimator ran in, coverage and FPR are pooled over them)
+**Stratified randomisation** (9 windows × 5,000 re-randomisations; variance reduction, bias and units are means across the windows an estimator ran in, coverage and FPR are pooled over them)
 
 | Estimator | Windows | ρ | Variance reduction vs diff-in-means (range across windows) | Bias at δ = 1%, GBP | Coverage, δ = 1% | FPR, δ = 0 | Coverage, heterogeneous effect | Units for 80% power at δ = 1% |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Difference in means | 9 | — | 0 | -0.137 (9/9 windows within MC error) | 95.59% † | 4.40% | 95.58% | 7,879,946 |
-| CUPED, prior-8-week mean | 9 | 0.664 | 45.5% (16.4–56.5) | -0.089 (9/9 windows within MC error) | 95.63% † | 4.40% | 95.61% | 4,215,656 (47% fewer, same windows) |
-| CUPED, 4/8/26-week means | 9 | — | 63.5% (53.0–70.9) | -0.227 (9/9 windows within MC error) | 95.23% † | 4.77% | 95.24% | 2,829,396 (64% fewer, same windows) |
-| Same 8 weeks last year as covariate | 5 | 0.683 | 48.0% (34.2–66.2) | -0.065 (4/5 windows within MC error) | 95.54% † | 4.50% | 95.52% | 4,182,116 (51% fewer, same windows) |
-| CUPAC (LightGBM on pre-window features) | 7 | 0.703 | 50.4% (27.1–74.6) | -0.075 (7/7 windows within MC error) | 95.21% | 4.77% | 95.23% | 3,655,264 (52% fewer, same windows) |
-| Forecast as covariate (AutoETS per customer) | 9 | 0.655 | 45.1% (8.9–64.1) | -0.122 (9/9 windows within MC error) | 95.42% † | 4.56% | 95.44% | 4,222,888 (46% fewer, same windows) |
-| Forecast as covariate (Chronos, zero-shot) | 9 | 0.556 | 33.1% (6.4–56.4) | -0.223 (9/9 windows within MC error) | 95.50% † | 4.49% | 95.49% | 5,268,185 (33% fewer, same windows) |
-| Forecast + prior-8-week mean (Lin) | 9 | — | 45.2% (24.9–62.5) | +0.035 (9/9 windows within MC error) | 93.90% † | 6.10% | 93.90% | 4,246,584 (46% fewer, same windows) |
+| Difference in means | 9 | — | 0 | +0.915 (7/9 windows within MC error) | 97.22% | 2.81% | 97.21% | 7,008,289 |
+| CUPED, prior-8-week mean | 9 | 0.664 | 40.2% (9.5–52.8) | +0.193 (9/9 windows within MC error) | 96.04% | 3.97% | 96.04% | 4,078,354 (42% fewer, same windows) |
+| CUPED, 4/8/26-week means | 9 | — | 59.1% (44.0–70.8) | +0.055 (9/9 windows within MC error) | 95.57% | 4.42% | 95.57% | 2,775,819 (60% fewer, same windows) |
+| Same 8 weeks last year as covariate | 5 | 0.683 | 43.3% (26.1–64.3) | +0.116 (5/5 windows within MC error) | 96.09% | 3.94% | 96.08% | 3,974,883 (47% fewer, same windows) |
+| CUPAC (LightGBM on pre-window features) | 7 | 0.703 | 45.3% (19.4–68.9) | +0.183 (7/7 windows within MC error) | 95.64% | 4.37% | 95.64% | 3,549,780 (47% fewer, same windows) |
+| Forecast as covariate (AutoETS per customer) | 9 | 0.655 | 39.9% (5.2–60.0) | +0.535 (8/9 windows within MC error) | 95.74% | 4.26% | 95.75% | 4,090,543 (42% fewer, same windows) |
+| Forecast as covariate (Chronos, zero-shot) | 9 | 0.556 | 28.0% (3.7–48.7) | +0.573 (8/9 windows within MC error) | 96.11% | 3.90% | 96.12% | 5,029,432 (28% fewer, same windows) |
+| Forecast + prior-8-week mean (Lin) | 9 | — | 39.1% (18.4–56.2) | +0.474 (8/9 windows within MC error) | 94.30% † | 5.69% | 94.30% | 4,152,476 (41% fewer, same windows) |
 
 Gate G8 bands (99% Monte Carlo band for each estimator's pooled runs): 45,000 runs: coverage 94.74–95.26%, FPR 4.74–5.26%; 35,000 runs: coverage 94.70–95.30%, FPR 4.70–5.30%; 25,000 runs: coverage 94.64–95.36%, FPR 4.64–5.36%. † = coverage outside the band at some δ in (0, 0.5%, 1%, 2%, 5%) or FPR outside its band:
-  Difference in means: coverage 95.60% at δ = 0%, coverage 95.59% at δ = 0.5%, coverage 95.59% at δ = 1%, coverage 95.56% at δ = 2%, coverage 95.52% at δ = 5%, FPR 4.40%
-  CUPED, prior-8-week mean: coverage 95.60% at δ = 0%, coverage 95.62% at δ = 0.5%, coverage 95.63% at δ = 1%, coverage 95.60% at δ = 2%, coverage 95.62% at δ = 5%, FPR 4.40%
-  CUPED, 4/8/26-week means: coverage 95.28% at δ = 5%
-  Same 8 weeks last year as covariate: coverage 95.50% at δ = 0%, coverage 95.52% at δ = 0.5%, coverage 95.54% at δ = 1%, coverage 95.50% at δ = 2%, coverage 95.47% at δ = 5%, FPR 4.50%
-  Forecast as covariate (AutoETS per customer): coverage 95.44% at δ = 0%, coverage 95.43% at δ = 0.5%, coverage 95.42% at δ = 1%, coverage 95.42% at δ = 2%, coverage 95.43% at δ = 5%, FPR 4.56%
-  Forecast as covariate (Chronos, zero-shot): coverage 95.51% at δ = 0%, coverage 95.50% at δ = 0.5%, coverage 95.50% at δ = 1%, coverage 95.49% at δ = 2%, coverage 95.47% at δ = 5%, FPR 4.49%
-  Forecast + prior-8-week mean (Lin): coverage 93.90% at δ = 0%, coverage 93.89% at δ = 0.5%, coverage 93.90% at δ = 1%, coverage 93.90% at δ = 2%, coverage 93.90% at δ = 5%, FPR 6.10%
+  Forecast + prior-8-week mean (Lin): coverage 94.31% at δ = 0%, coverage 94.30% at δ = 0.5%, coverage 94.30% at δ = 1%, coverage 94.31% at δ = 2%, coverage 94.32% at δ = 5%, FPR 5.69%
+
+Under stratified assignment the difference in means is analysed without a stratum adjustment, so its interval is conservative by design (coverage above 95%, FPR below 5%); the gate there only fails an estimator that is anti-conservative.
 <!-- END p5b_headline -->
 
 The weak windows show why. In the two where the forecasts did worst, the largest single forecast
@@ -162,7 +160,9 @@ regular, and dropping them changes little or lowers the correlation
 (`results/tables/p5b_coldstart.md`). Chronos has two more windows of the same shape that the
 table's flag misses: in the one starting 4 July 2011 its largest forecast went to a customer
 with one order, four weeks before the window, exactly where my cold-start cutoff of under four
-weeks stops, and dropping that one customer takes its correlation from 0.41 to 0.78. Among
+weeks stops, and dropping that one customer takes its correlation from 0.41 to 0.78 (the
+correlations are in the table; that customer's history is from a check I ran by hand on the
+panel, which `make report` doesn't reproduce). Among
 customers whose first purchase fell in the 8 weeks before the window, the mean explains 19% of
 the outcome variance and the forecasts 5 to 7%.
 
@@ -195,7 +195,7 @@ The effects are injected multiplicatively into historical windows, which a real 
 isn't, and nothing models interference, like a promoted item stealing sales from its shelf
 neighbours. On the retail panel I switched the ETS specification once after seeing that the
 trend-searching version gave negative forecasts to a fifth of the customers, and I looked at the
-outcome while deciding; the estimates stay unbiased, but the ETS row's 45.1% is the second
+outcome while deciding; the estimates stay unbiased, but the ETS row's 39.9% is the second
 specification I tried. I don't know whether a forecaster that treated first-time buyers
 differently would catch the 26-week mean there.
 
@@ -204,4 +204,4 @@ differently would catch the 26-week mean there.
 > - Most of the gain is in the two windows around Christmas, where last month's sales are a poor guide.
 > - Chronos loses to seasonal naive as a forecaster (WRMSSE 1.040 against 0.847) and still made the best single covariate, because CUPED absorbs bias and scale.
 > - Regressing on three past means does almost as well (87.5%), so use a forecast if you have one; don't build one for this.
-> - On 5,878 online-retail customers with heavy-tailed revenue the forecasts lost: 45.1% (ETS) and 33.1% (Chronos) against 63.5% for the three-mean regression, and most intervals over-covered.
+> - On 5,878 online-retail customers with heavy-tailed revenue the forecasts lost: 39.9% (ETS) and 28.0% (Chronos) against 59.1% for the three-mean regression under stratified assignment, and under complete assignment most intervals over-covered.

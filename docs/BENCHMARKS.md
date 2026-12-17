@@ -79,7 +79,7 @@ The load averages recorded before and after show the machine was not fully idle 
 application was running), so these are upper bounds on the time, not lower.
 
 <!-- BEGIN p7_fm_throughput -->
-**Zero-shot throughput of the Chronos checkpoints on store CA_1 of M5** (3,049 series; batch size 128, 512 days of context, 28 days ahead). Each figure is the median of 2 repeats, each in a fresh process with a warm-up on 64 series discarded; brackets give the min-max. The timed span includes loading the checkpoint from the local cache, which is also shown on its own.
+**Zero-shot throughput of the Chronos checkpoints on store CA_1 of M5** (3,049 series; batch size 128, 512 days of context, 28 days ahead). Load time and rate are the median of 2 repeats, each in a fresh process with a warm-up on 64 series discarded; brackets give the min-max, and peak RSS is the maximum over the repeats. The timed span includes loading the checkpoint from the local cache, which is also shown on its own.
 
 | Model | Device | Parameters | Checkpoint load (s) | Series per second | Peak RSS |
 |---|---|---:|---:|---:|---:|

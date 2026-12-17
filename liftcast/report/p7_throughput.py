@@ -145,7 +145,8 @@ def _caption(rates: pd.DataFrame) -> str:
     if sizes:
         text += f" ({'; '.join(sizes)})"
     text += (
-        f". Each figure is the {median}, each in a fresh process with {warmup}; brackets give the min-max."
+        f". Load time and rate are the {median}, each in a fresh process with {warmup}; brackets give the "
+        "min-max, and peak RSS is the maximum over the repeats."
     )
     if any("includes checkpoint load" in str(t) for t in rates.notes):
         text += " The timed span includes loading the checkpoint from the local cache, which is also shown on its own."
