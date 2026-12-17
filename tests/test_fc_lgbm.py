@@ -21,8 +21,8 @@ from liftcast.fc.lgbm import (
     sales_features,
     training_matrix,
 )
-from liftcast.fc.models.lgbm_variants import RECURSIVE, SPECS
-from liftcast.fc.registry import LGBM_RECURSIVE, MODELS
+from liftcast.fc.models.lgbm_variants import NONRECURSIVE, RECURSIVE, SPECS
+from liftcast.fc.registry import LGBM_NONRECURSIVE, LGBM_RECURSIVE, MODELS
 from liftcast.fc.synthetic import make_panel
 
 NONREC = LgbmConfig(strategy="nonrecursive", lags=(28, 35), roll_windows=(7, 28))
@@ -152,7 +152,7 @@ def test_registered_lgbm_hashes_are_unchanged_by_the_later_fields() -> None:
 
 def test_each_variant_is_lgbm_rec_with_one_change() -> None:
     assert RECURSIVE == LGBM_RECURSIVE
-    assert set(SPECS) == set(VARIANT_CHANGE)
+    assert {name for name, spec in SPECS.items() if not spec.components} == set(VARIANT_CHANGE)
     base = MODELS["LGBM_rec"].config
     for name, (field, value) in VARIANT_CHANGE.items():
         spec = MODELS[name]
@@ -256,3 +256,53 @@ def test_feedback_modes_agree_on_day_one_with_a_fitted_model() -> None:
         6,
         28,
     )
+
+
+# --- equal averages of each variant with LGBM_nonrec --------------------------------------------
+
+VARIANT_HASH = {
+    "LGBM_rec_round": "d0454e2472",
+    "LGBM_rec_zero_lt_half": "88250075fd",
+    "LGBM_rec_no_nonzero_feat": "eb47fdb9f1",
+    "LGBM_rec_sample": "6bfdbb07bd",
+}
+BLEND_HASH = {
+    "LGBM_blend_round": "e8125ebcc7",
+    "LGBM_blend_zero_lt_half": "d5ff9585a2",
+    "LGBM_blend_no_nonzero_feat": "668d092c0b",
+    "LGBM_blend_sample": "839122c151",
+}
+
+
+def test_variant_hashes_are_pinned() -> None:
+    """The cached variant backtests carry these hashes; the blends' configs embed them."""
+    for name, expected in VARIANT_HASH.items():
+        assert MODELS[name].config_hash == expected, name
+
+
+def test_each_variant_blend_mirrors_lgbm_blend() -> None:
+    """Every ``LGBM_blend_<suffix>`` is LGBM_blend with LGBM_rec swapped for ``LGBM_rec_<suffix>``:
+    no forecast function, the same configuration shape, and the components' live hashes."""
+    assert NONRECURSIVE == LGBM_NONRECURSIVE
+    assert set(SPECS) == set(VARIANT_CHANGE) | set(BLEND_HASH)
+    reference = MODELS["LGBM_blend"]
+    assert reference.config_hash == "c4955678aa"
+    assert reference.config == {
+        "family": "blend",
+        "components": {
+            "LGBM_nonrec": MODELS["LGBM_nonrec"].config_hash,
+            "LGBM_rec": MODELS["LGBM_rec"].config_hash,
+        },
+    }
+    for name, expected_hash in BLEND_HASH.items():
+        variant = name.replace("LGBM_blend_", "LGBM_rec_")
+        spec = MODELS[name]
+        assert spec is SPECS[name] and spec.fn is None and spec.description
+        assert spec.components == (variant, "LGBM_nonrec")
+        swapped = {k: v for k, v in reference.config["components"].items() if k != "LGBM_rec"}
+        swapped[variant] = MODELS[variant].config_hash
+        assert spec.config == {**reference.config, "components": swapped}
+        assert spec.config["components"]["LGBM_nonrec"] == MODELS["LGBM_nonrec"].config_hash == "d66abcd109"
+        assert spec.config_hash == expected_hash, name
+    assert len(set(BLEND_HASH.values())) == len(BLEND_HASH)
+    assert not set(BLEND_HASH.values()) & {MODELS[n].config_hash for n in ("LGBM_blend", *VARIANT_HASH)}
