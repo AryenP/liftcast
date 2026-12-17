@@ -4,8 +4,9 @@ The recursive variants in ``liftcast/fc/models/lgbm_variants.py`` ask why LGBM_r
 than LGBM_nonrec from day 2 on. This script asks what each would be worth in the blend that the
 registry scores as ``LGBM_blend`` (LGBM_rec averaged with LGBM_nonrec): for every registered
 LightGBM model with the recursive strategy whose BT1-BT4 forecasts are cached, the equal average
-with LGBM_nonrec is scored with the backtests' WRMSSE. The blends are not registered as models,
-so they never enter the model tables, and nothing here reads the evaluation window.
+with LGBM_nonrec is scored with the backtests' WRMSSE. The same blends are registered as models
+(``LGBM_blend_<variant>`` in ``lgbm_variants.py``) and scored by the backtest script; this script
+is the quick cross-check from cached forecasts, and nothing here reads the evaluation window.
 
 Usage: ``uv run python scripts/m5_variant_blends.py``
 
@@ -48,7 +49,7 @@ def main() -> None:
             print(f"{model}: cached backtest forecasts missing, skipped")
             continue
         name = f"blend({model},{REFERENCE})"
-        notes = "equal average of cached forecasts, not a registered model; " + " ".join(
+        notes = "equal average of cached forecasts, cross-check of the registered blend; " + " ".join(
             f"{m}={MODELS[m].config_hash}" for m in members
         )
         totals, walls = [], []

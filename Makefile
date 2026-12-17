@@ -30,6 +30,7 @@ p1:  ## Engine validation: Criteo fidelity, CUPAC fit, A/A calibration, real-eff
 	$(UV) python scripts/criteo_cupac.py
 	WORKERS=$(WORKERS) scripts/p1_run.sh
 	$(UV) python scripts/p1_g3.py
+	$(UV) python scripts/p1_control_rho2.py
 
 p2:  ## M5: scorer parity (G2) and backtests BT1-BT4 for every model. Never reads the evaluation window
 	$(UV) python scripts/m5_g2.py

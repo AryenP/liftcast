@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import matplotlib
 
@@ -181,7 +180,7 @@ def table2(results: pd.DataFrame) -> None:
         "|---|---|---:|---:|---:|---:|---:|",
     ]
     big = pw[pw.n == pw.n.max()]
-    rho2 = _control_rho2()
+    rho2 = _control_rho2(results)
     for metric in ("visit", "conversion"):
         nrows = pw[pw.metric == f"n_for_80pct_power:{metric}"].set_index("estimator_or_model")
         means = big[big.metric == f"mean_estimate:{metric}"].set_index("estimator_or_model").value
@@ -265,26 +264,18 @@ def table2(results: pd.DataFrame) -> None:
     plt.close(fig)
 
 
-def _control_rho2() -> dict[tuple[str, str], float] | None:
-    """Squared covariate-outcome correlation inside the control arm, from the cached statistic columns."""
-    from liftcast.sim import columns as col
+def _control_rho2(results: pd.DataFrame) -> dict[tuple[str, str], float] | None:
+    """Squared covariate-outcome correlation inside the control arm, from the recorded rows.
 
-    path = Path(col.population_path("control"))
-    if not path.exists():
+    The rows are written by ``scripts/p1_control_rho2.py`` (metric ``control_rho2:<metric>``, one
+    per estimator). ``None`` when they are absent, and the column shows a dash.
+    """
+    rows = results[(results.phase == "P1") & results.metric.str.startswith("control_rho2:")]
+    if rows.empty:
         return None
-    s = np.asarray(np.load(path, mmap_mode="r")).sum(axis=0)
-    n = s[col.ONE]
-    spec = {
-        ("visit", "cuped"): (col.V, col.XV, col.XV2, col.XV_V),
-        ("conversion", "cuped"): (col.C, col.XC, col.XC2, col.XC_C),
-        ("visit", "cupac"): (col.V, col.GV, col.GV2, col.GV_V),
-        ("conversion", "cupac"): (col.C, col.GC, col.GC2, col.GC_C),
+    return {
+        (str(r.metric).split(":", 1)[1], str(r.estimator_or_model)): float(r.value) for r in rows.itertuples()
     }
-    out = {}
-    for key, (y, x, x2, xy) in spec.items():
-        my, mx = s[y] / n, s[x] / n
-        out[key] = float((s[xy] / n - mx * my) ** 2 / ((s[x2] / n - mx**2) * my * (1 - my)))
-    return out
 
 
 def build(results: pd.DataFrame) -> None:

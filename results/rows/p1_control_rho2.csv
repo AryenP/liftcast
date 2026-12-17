@@ -1,0 +1,5 @@
+phase,dataset,subset,n,estimator_or_model,metric,value,ci_low,ci_high,sims,seed_start,seed_end,window,tier,backend,wall_s,peak_rss_mb,commit,timestamp,notes
+P1,criteo,control,2096937,cuped,control_rho2:visit,0.221080114694025,,,,,,,big (>= 32 GB),,,,eb57bbe,2026-12-17T03:12:48+00:00,"squared Pearson correlation of the covariate with the outcome, control arm only"
+P1,criteo,control,2096937,cuped,control_rho2:conversion,0.07957707377138452,,,,,,,big (>= 32 GB),,,,eb57bbe,2026-12-17T03:12:48+00:00,"squared Pearson correlation of the covariate with the outcome, control arm only"
+P1,criteo,control,2096937,cupac,control_rho2:visit,0.3039469934889467,,,,,,,big (>= 32 GB),,,,eb57bbe,2026-12-17T03:12:48+00:00,"squared Pearson correlation of the covariate with the outcome, control arm only"
+P1,criteo,control,2096937,cupac,control_rho2:conversion,0.07097250286304288,,,,,,,big (>= 32 GB),,,,eb57bbe,2026-12-17T03:12:48+00:00,"squared Pearson correlation of the covariate with the outcome, control arm only"
