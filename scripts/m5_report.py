@@ -33,7 +33,8 @@ ORDER = ["Naive", "SeasonalNaive", "Croston_bu", "TSB_bu", "ADIDA_bu", "IMAPA_bu
          "ARIMA_bu", "ES_bu", "Chronos_bolt_small_median", "Chronos_bolt_small", "LGBM_nonrec",
          "LGBM_rec", "LGBM_blend"]  # fmt: skip
 WINNER = "M5 winner (published)"
-PER_LEVEL_MODELS = ["ES_bu", "Chronos_bolt_small", "LGBM_nonrec", "LGBM_rec", "LGBM_blend"]
+PER_LEVEL_MODELS = ["ES_bu", "Chronos_bolt_small", "LGBM_nonrec", "LGBM_rec", "LGBM_blend",
+                    "LGBM_blend_sample", "LGBM_blend_MinT"]  # fmt: skip
 PLOT_MODELS = ["ES_bu", "LGBM_nonrec", "LGBM_rec", "LGBM_blend"]
 COLORS = {"ES_bu": "#9aa0a6", "LGBM_nonrec": "#7fb3f5", "LGBM_rec": "#e8a05c", "LGBM_blend": "#1f6feb",
           WINNER: "#3c4043"}  # fmt: skip

@@ -1,0 +1,20 @@
+phase,dataset,subset,n,estimator_or_model,metric,value,ci_low,ci_high,sims,seed_start,seed_end,window,tier,backend,wall_s,peak_rss_mb,commit,timestamp,notes
+P2,m5,,30490,LGBM_rec_sample,wrmsse,0.7722225543104321,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_1,0.6931827220268112,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_2,0.6915867405607151,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_3,0.6906290099008637,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_4,0.6734952515482101,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_5,0.694578692470996,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_6,0.700930469457532,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_7,0.7324797491439075,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_8,0.7072139087623518,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_9,0.7559524365692007,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_10,1.0296075758085472,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_11,0.9772808903958577,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,wrmsse_level_12,0.9197332050801911,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,config=6bfdbb07bd; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_rec_sample,coverage_50,0.4975038654359743,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,LGBM_rec_sample,interval_width_50,1.5675327889047805,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,LGBM_rec_sample,coverage_80,0.796857283418451,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,LGBM_rec_sample,interval_width_80,3.012541145979126,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,LGBM_rec_sample,coverage_95,0.9497833013165909,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,LGBM_rec_sample,interval_width_95,5.077105981004603,,,,,,eval,big (>= 32 GB),,118.53509729204234,8700.59375,997209c,2026-12-17T02:55:18+00:00,"split-conformal, calibrated on BT1-4; bottom level"

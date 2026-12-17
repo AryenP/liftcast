@@ -1,0 +1,20 @@
+phase,dataset,subset,n,estimator_or_model,metric,value,ci_low,ci_high,sims,seed_start,seed_end,window,tier,backend,wall_s,peak_rss_mb,commit,timestamp,notes
+P2,m5,,30490,NHITS,wrmsse,2.552939258310398,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_1,3.1884303344970824,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_2,2.95120520764346,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_3,2.838593747835665,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_4,3.2400363729286337,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_5,3.253998342044717,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_6,2.9323527421624647,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_7,2.9087042103593337,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_8,2.6812991930671,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_9,2.5609636955074233,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_10,1.6056278103852792,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_11,1.3204585322320002,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,wrmsse_level_12,1.1536009110616174,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,config=10c85494de; final-log invocation 1 of this model
+P2,m5,,30490,NHITS,coverage_50,0.49743592747036497,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,NHITS,interval_width_50,1.61939542728932,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,NHITS,coverage_80,0.8051246310265661,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,NHITS,interval_width_80,3.329844231812622,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,NHITS,coverage_95,0.9530267535023192,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,NHITS,interval_width_95,6.320120510589132,,,,,,eval,big (>= 32 GB),,99.7582852919586,7288.171875,f4b81ea,2026-12-17T03:02:32+00:00,"split-conformal, calibrated on BT1-4; bottom level"

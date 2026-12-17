@@ -1,0 +1,20 @@
+phase,dataset,subset,n,estimator_or_model,metric,value,ci_low,ci_high,sims,seed_start,seed_end,window,tier,backend,wall_s,peak_rss_mb,commit,timestamp,notes
+P2,m5,,30490,LGBM_blend_MinT,wrmsse,0.6200809903615483,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_1,0.4015610585687641,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_2,0.4564415388597252,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_3,0.49317004093795125,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_4,0.42096769881121343,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_5,0.4753368601443544,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_6,0.5159966984587485,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_7,0.5752172694560448,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_8,0.5619337221784699,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_9,0.6388892584359968,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_10,1.0086965965842776,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_11,0.9714444976549514,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,wrmsse_level_12,0.9213166442480822,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,config=43b6883408; final-log invocation 1 of this model
+P2,m5,,30490,LGBM_blend_MinT,coverage_50,0.5049301878836152,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,LGBM_blend_MinT,interval_width_50,1.4915066777435075,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,LGBM_blend_MinT,coverage_80,0.8084840462915241,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,LGBM_blend_MinT,interval_width_80,3.0126697875673054,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,LGBM_blend_MinT,coverage_95,0.955555685704915,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,"split-conformal, calibrated on BT1-4; bottom level"
+P2,m5,,30490,LGBM_blend_MinT,interval_width_95,5.3892924536798095,,,,,,eval,big (>= 32 GB),,37.60990866704378,3789.65625,997209c,2026-12-17T02:56:02+00:00,"split-conformal, calibrated on BT1-4; bottom level"
